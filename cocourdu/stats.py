@@ -15,18 +15,31 @@ def bootstrap_mean_ci(values: np.ndarray, n_boot: int = 2000, ci: float = 0.95, 
 
 
 def item_level_bootstrap(df: pd.DataFrame, value: str, group: str, item: str = "item_id",
-                         n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
-    """Resample ITEMS (not ratings) so the CI respects the clustered design."""
+                         weights: pd.Series | None = None, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
+    """Resample ITEMS (not ratings) so the CI respects the clustered design.
+
+    `weights` (indexed by item) undoes stratified over-sampling: the mean and CI then describe the
+    corpus. `sample_mean` is always the plain mean of the rated items."""
     rng = np.random.default_rng(seed)
     per_item = df.groupby([item, group])[value].mean().unstack(group)
     items = per_item.index.to_numpy()
+    w = np.ones(len(items)) if weights is None else weights.reindex(per_item.index).to_numpy(dtype=float)
+    if np.isnan(w).any():
+        raise ValueError(f"{int(np.isnan(w).sum())} rated items have no weight")
+    x = per_item.to_numpy(dtype=float); seen = ~np.isnan(x); x0 = np.where(seen, x, 0.0)
+
+    def wmean(idx):
+        return (w[idx, None] * x0[idx]).sum(axis=0) / (w[idx, None] * seen[idx]).sum(axis=0)
+
+    mean = wmean(np.arange(len(items)))
     out = {}
     boots = np.empty((n_boot, per_item.shape[1]))
     for b in range(n_boot):
         idx = rng.choice(len(items), size=len(items), replace=True)
-        boots[b] = per_item.iloc[idx].mean(axis=0).to_numpy()
+        boots[b] = wmean(idx)
     for j, g in enumerate(per_item.columns):
-        out[g] = {"mean": per_item[g].mean(), "ci_lo": np.quantile(boots[:, j], 0.025), "ci_hi": np.quantile(boots[:, j], 0.975), "n_items": per_item[g].notna().sum()}
+        out[g] = {"mean": mean[j], "ci_lo": np.quantile(boots[:, j], 0.025), "ci_hi": np.quantile(boots[:, j], 0.975), "n_items": per_item[g].notna().sum(),
+                  "sample_mean": per_item[g].mean()}
     return pd.DataFrame(out).T
 
 

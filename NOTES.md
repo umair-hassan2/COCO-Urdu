@@ -19,7 +19,12 @@
   Size: `--n 300 --core 100`, 2–3 raters, gemma27b only ≈ **700 ratings**, ~1 h per rater
   (was 995 items / ~2,290 ratings). 300 items gives a Spearman CI of about ±0.10 — enough to show a
   metric tracks human judgement, not enough to rank metrics against each other.
-  ≥2 raters per item, author rates and is disclosed.
+  ≥2 raters per item. (Superseded 2026-12-26: three external raters rate; the author does not.)
+- **(2026-12-26) Study means are weighted back to the corpus.** The sample over-draws low COMET-Kiwi
+  captions, so a plain mean understates quality. `05` stores a per-item `weight`, `07` reports the
+  weighted mean and CI (and the plain `sample_mean` beside it). QE correlations and agreement are unweighted.
+- **(2026-12-26) Retrieval and VLM baselines use the released Urdu validation captions**, never v1's.
+  They are MT from the same system retrieval trains on, so the paper must state that limitation.
 - **(2026-11-14) Refinement stays retired.** Quality is argued from the human study and the
   downstream retrieval experiment, not from a rewrite loop.
 - **(2026-11-14) The paper is a dataset paper, not an LLM-vs-NMT comparison.** The human study rates

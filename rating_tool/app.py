@@ -1,7 +1,7 @@
 """COCO-Urdu rating tool — Streamlit + SQLite, nothing else.
 
-Each rater sees: image, English caption, then every system's Urdu (shuffled per item+rater, labels A/B/C, system hidden),
-with Adequacy 0-100, Fluency 0-100, error tags, optional comment. One submit = one row per version.
+Each rater sees: image, English caption, then the Urdu of each system in the study (shuffled per item+rater, labels A/B/C, system hidden),
+with Adequacy 0-100, Fluency 0-100 (typed, not dragged), error tags, optional comment. One submit = one row per version.
 
 Run locally:   streamlit run rating_tool/app.py
 Share with friends without hosting: run locally, then `cloudflared tunnel --url http://localhost:8501` and send the URL.
@@ -87,19 +87,27 @@ with left:
     st.markdown(f"**English:** {item['caption_en']}")
 with right:
     order = order_for(item["item_id"], rater, item["versions"])
-    with st.form(key=item["item_id"], clear_on_submit=True):
+    # not clear_on_submit: a submit with a missing score is rejected and must keep what was typed
+    with st.form(key=item["item_id"]):
         answers = {}
         for k, sysname in enumerate(order):
             label = "ABCDE"[k]
             st.markdown(f"**Version {label}**"); st.markdown(f"<div class='ur'>{item['versions'][sysname]}</div>", unsafe_allow_html=True)
             c1, c2 = st.columns(2)
-            adequacy = c1.slider(f"Adequacy {label} — meaning preserved?", 0, 100, 50, key=f"a{label}")
-            fluency = c2.slider(f"Fluency {label} — natural, correct Urdu?", 0, 100, 50, key=f"f{label}")
-            errs = st.multiselect(f"Errors {label}", list(ERRORS), format_func=ERRORS.get, key=f"e{label}")
+            # keys are namespaced per item: a fixed key like "aA" would carry the previous item's
+            # score and error tags into this one
+            kk = f"{item['item_id']}{label}"
+            # number boxes, not sliders: a 0-100 slider in a narrow column cannot be hit exactly.
+            # They start empty: a prefilled 50 is indistinguishable from a real 50 once saved.
+            adequacy = c1.number_input(f"Adequacy {label} — meaning preserved?", 0, 100, None, step=1, placeholder="0–100", key=f"a{kk}")
+            fluency = c2.number_input(f"Fluency {label} — natural, correct Urdu?", 0, 100, None, step=1, placeholder="0–100", key=f"f{kk}")
+            errs = st.multiselect(f"Errors {label}", list(ERRORS), format_func=ERRORS.get, key=f"e{kk}")
             answers[sysname] = (k, adequacy, fluency, errs)
             st.divider()
-        comment = st.text_input("Comment (optional)")
+        comment = st.text_input("Comment (optional)", key=f"c{item['item_id']}")
         if st.form_submit_button("Save and next ➜", type="primary", use_container_width=True):
+            if any(a is None or fl is None for _, a, fl, _ in answers.values()):
+                st.error("Please enter both Adequacy and Fluency (0–100) before saving."); st.stop()
             secs = time.time() - st.session_state.t0
             for sysname, (k, a, fl, errs) in answers.items():
                 con.execute("INSERT OR REPLACE INTO ratings VALUES (?,?,?,?,?,?,?,?,?,?)",

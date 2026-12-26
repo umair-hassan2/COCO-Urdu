@@ -8,7 +8,7 @@
 | Lexicon | `build_lexicon.py` | Mac | `data/lexicon/urdu_words.txt` |
 | Re-translation | `03_translate_gemma_vllm.py` | Colab A100 | `data/translations/<system>.parquet` |
 | Sanity | `04_sanity_check.py` | Mac | `results/sanity_<system>.md` |
-| Study items | `05_build_study.py --raters ...` | Mac | `data/study/{items.jsonl,assignment.json}` |
+| Study items | `05_build_study.py --n 300 --core 100 --raters rater1 rater2 rater3` | Mac | `data/study/{items.jsonl,assignment.json}` |
 | Rating | `rating_tool/app.py` | Mac (+cloudflared) | `results/ratings.sqlite` |
 | QE baselines | `06_score_qe.py` | Mac / Colab L4 (xcomet) | `data/study/qe_scores.parquet` |
 | Analysis | `07_analyze_ratings.py` | Mac | `results/human_study/` — correlation, CIs, agreement, error rates; **no fitted composite** |

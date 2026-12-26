@@ -1,6 +1,6 @@
 # Rating guidelines (اردو کیپشن کی درجہ بندی)
 
-You see one image, its English caption, and 2–3 Urdu versions (order is random; you never know which system wrote which). Rate **each version independently**.
+You see one image, its English caption, and its Urdu translation. Rate **only the Urdu you see**. Both scores are required.
 
 **Adequacy (0–100)** — Does the Urdu say exactly what the English says, about *this image*?
 - 100: same meaning, nothing added, nothing missing.
@@ -14,4 +14,4 @@ You see one image, its English caption, and 2–3 Urdu versions (order is random
 
 **Error tags** (tick all that apply): mistranslation · omission · addition (hallucinated content) · gender/number agreement · spelling/non-word (e.g. "ایلیف", "ابزار") · unnatural word order · untranslated English left in.
 
-Rules: ~30 seconds per version; do not look up anything; do not "fix" in your head — rate what is written; accept standard Urdu loanwords (ٹرین، بس، پیزا). If the image does not load, rate against the English and tick nothing extra.
+Rules: ~30 seconds per caption; do not look up anything; do not "fix" in your head — rate what is written; accept standard Urdu loanwords (ٹرین، بس، پیزا). If the image does not load, rate against the English and tick nothing extra.
