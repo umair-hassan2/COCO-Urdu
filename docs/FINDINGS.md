@@ -12,6 +12,7 @@ mentions v1, so anything whose subject is v1 is internal regardless of how solid
 | Finding 1 — cross-script substitution | **PAPER** | §4, machine translation |
 | Finding 2 — refusals in the corpus | **PAPER** | §4, machine translation |
 | Finding 4 — recurring wrong words | **PAPER** | dataset quality / limitations |
+| Results — quality estimation | **PAPER** | quality estimation: whole dataset and study sample |
 | Results — human study | **PAPER** | human evaluation; provisional until the re-rating |
 | Benchmarking results — Urdu retrieval | **PAPER** | downstream evaluation; initial, one model |
 | Finding 3 — v1 Table 2 inflation | **INTERNAL** | subject is v1; it is why v2 never refines references |
@@ -566,6 +567,41 @@ Draft wording, **true only after steps 1–4**; fill in the brackets:
 > spelled or semantically related Urdu word (e.g., *giraffe* rendered as زیرہ, "cumin"), in at least 1.55% of
 > captions. We corrected [N] captions with a manually reviewed word map before release and re-rated the affected
 > study items; all reported results use the corrected corpus.
+
+---
+
+## Results: quality estimation (**PAPER**)
+
+Automatic quality estimate of the released Urdu captions, measured after the word fix and all removals, without
+reference translations.
+
+**Whole dataset.** COMET-Kiwi (`Unbabel/wmt22-cometkiwi-da`, higher is better) on all 317,288 captions:
+
+| mean | median | std | 5th percentile | 25th | 75th | 95th |
+|---|---|---|---|---|---|---|
+| **0.792** | 0.812 | 0.067 | 0.652 | 0.762 | 0.841 | 0.862 |
+
+| score | captions | share |
+|---|---:|---:|
+| 0.8 and above | 183,728 | 57.9% |
+| 0.7–0.8 | 100,319 | 31.6% |
+| 0.6–0.7 | 27,053 | 8.5% |
+| 0.5–0.6 | 5,754 | 1.8% |
+| below 0.5 | 434 | 0.1% |
+
+**300-caption study sample.** Means are weighted back to the dataset, because the sample contains extra low-scoring
+captions; intervals are 95% bootstrap over captions.
+
+| metric | what it measures | dataset estimate | 95% CI | unweighted sample mean |
+|---|---|---|---|---|
+| COMET-Kiwi | translation quality | 0.792 | 0.785–0.799 | 0.780 |
+| xCOMET-XL | translation quality, 0–1 | 0.799 | 0.782–0.815 | 0.782 |
+| MetricX-24 Large | translation quality, 0–25; reported as 25 − error | 22.97 | 22.80–23.14 | 22.80 |
+| SigLIP 2 base | image–caption similarity (cosine) | 0.068 | 0.065–0.071 | 0.067 |
+
+MetricX's own output is an error score where lower is better: 22.97 here is an error of 2.03 out of 25.
+
+Files: `data/qe_full/comet_kiwi.parquet` (whole dataset), `data/study/qe_scores.parquet` (sample), run 2026-12-27.
 
 ---
 
