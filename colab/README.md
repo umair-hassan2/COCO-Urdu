@@ -3,7 +3,7 @@
 Every job is resumable. Pick **A100** only for the 27B translation; everything else runs on **L4**.
 
 Notebooks live beside this file: `01_translate_gemma.ipynb`, `02_comet_full.ipynb`,
-`03_xcomet_study.ipynb`, `04_vlm_baselines.ipynb`, `05_retrieval.ipynb`. Open them in Colab with
+`03_xcomet_study.ipynb`, `05_retrieval.ipynb`. Open them in Colab with
 **File → Open notebook → GitHub → `umair-hassan2/COCO-Urdu`, branch `v2`**. Each notebook clones
 the repo and runs `git pull`, so edit locally, push, and re-run the setup cell to pick up changes.
 
@@ -23,7 +23,6 @@ Mac and Colab steps **interleave** — they are not two separate phases. Run top
 | 7 | Mac | rating tool → `07_analyze_ratings.py` | → `results/ratings.sqlite`, `results/human_study/` |
 | 8 | **Colab NB02** (L4) | `11_comet_full.py --systems gemma27b` | **run this before step 5** — it stratifies the study sample → `data/qe_full/comet_kiwi.parquet`; `sync.py pull data/qe_full` on the Mac |
 | 9 | **Colab NB05** (A100) | `08_retrieval.py` — `zero_shot`, then `gemma27b` and `english` × 3 seeds | needs step 2 embeddings: `sync.py push data/embeddings/siglip2-base-patch16-224` first; `sync.py pull results/retrieval` after |
-| 11 | **Colab NB04** (L4) | VLM baselines | needs only `gemma27b_repaired.parquet` (the references; the notebook pulls it) — good filler whenever units are idle |
 | 12 | Mac | `12_figures.py` | after 07 and 08 |
 
 ## Moving files between the Mac and Colab
@@ -58,7 +57,6 @@ to the artifacts repo with `scripts/sync.py`.
 !pip install -q -e . && pip install -q vllm        # job 1 (translation)
 # !pip install -q -e ".[qe]"                      # jobs 2 and 3 (COMET-Kiwi, xCOMET) — the base
 #                                                  # install has no `comet` module
-# !pip install -q -e ".[ml]"                      # job 4 (VLM baselines)
 import os
 from google.colab import userdata          # Colab Secrets: sidebar key icon -> add HF_TOKEN
 os.environ['HF_TOKEN'] = userdata.get('HF_TOKEN')   # WRITE scope; inherited by the !python cells
@@ -100,13 +98,6 @@ No A100? `--model google/gemma-3-12b-it` on L4 in bf16 (`--system gemma12b`).
 Writes `data/qe_full/comet_kiwi.parquet` (`uid, system, score`), resumable per system. The notebook pulls
 `data/translations/<system>.parquet` from the artifacts repo (NB01 pushed it). Then on the Mac:
 `sync.py pull data/qe_full`; the scores stratify the human-study sample in `05_build_study.py`.
-
-## 4. Zero-shot VLM captioning baselines (L4, ~5–7 units each)
-```python
-!python scripts/sync.py pull data/translations/gemma27b_repaired.parquet   # the references
-!python -u scripts/10_vlm_zero_shot.py --model Qwen/Qwen2.5-VL-7B-Instruct --n 500
-!python -u scripts/10_vlm_zero_shot.py --model google/gemma-3-12b-it --n 500
-```
 
 ## What runs on the Mac (0 units)
 `00_dataset_stats`, `01_table2_forensics`, `02_embed_images` (MPS, ~1 h), `build_lexicon`, `04_sanity_check`, `05_build_study`, `06_score_qe --metrics comet_kiwi metricx siglip2`, `07_analyze_ratings`, `08_retrieval` (3 conditions), `12_figures`, the rating tool, and `sync.py push/pull` around every Colab hop.
