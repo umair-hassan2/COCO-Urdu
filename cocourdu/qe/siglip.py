@@ -8,6 +8,7 @@ import numpy as np
 
 SIGLIP2_BASE = "google/siglip2-base-patch16-224"
 SIGLIP2_SO400M = "google/siglip2-so400m-patch14-384"
+METACLIP2_HUGE = "facebook/metaclip-2-worldwide-huge-quickgelu"  # loads through the same class; CC-BY-NC
 
 
 class SigLIP2:

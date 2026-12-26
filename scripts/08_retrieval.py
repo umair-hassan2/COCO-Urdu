@@ -1,7 +1,7 @@
-"""Urdu text->image / image->text retrieval on cached SigLIP 2 image embeddings (runs on Mac MPS, no Colab).
+"""Urdu text->image / image->text retrieval on cached image embeddings, for SigLIP 2 and MetaCLIP 2.
 
-Vision tower is frozen (embeddings cached by 02_embed_images.py); only the text tower is trained with the SigLIP
-sigmoid loss. Conditions = which column to train on. Eval on the 5K validation images (25K captions), with the
+Vision tower is frozen (embeddings cached by 02_embed_images.py); only the text tower is trained, with the
+loss its family was pretrained with (SigLIP: sigmoid; CLIP: softmax over the batch). Conditions = which column to train on. Eval on the 5K validation images (25K captions), with the
 released Urdu captions as queries for every condition. Those are machine-translated by the same system the gemma27b
 condition trains on, so part of its gain is familiarity with that translator's style: say so when reporting it.
   python scripts/08_retrieval.py --condition zero_shot
@@ -46,6 +46,8 @@ def main():
     ap.add_argument("--epochs", type=int, default=2); ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch-size", type=int, default=256); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--random-subset-frac", type=float, default=None)
+    ap.add_argument("--amp", action="store_true", help="bf16 autocast for the text tower (large models on Colab)")
+    ap.add_argument("--save-model", default=None, help="folder for the trained model and processor (for release on HF)")
     args = ap.parse_args()
     torch.manual_seed(args.seed); np.random.seed(args.seed)
 
@@ -56,6 +58,15 @@ def main():
     caps = load_translations_wide(sorted(c.removeprefix("ur_") for c in cols if c and c.startswith("ur_")))
     caps = caps[caps.image_id.isin(pos)]
     enc = SigLIP2(args.model); model, proc, dev = enc.model, enc.proc, enc.device
+    max_len = model.config.text_config.max_position_embeddings  # SigLIP 2: 64, MetaCLIP 2: 77
+    sigmoid = hasattr(model, "logit_bias")
+    model.vision_model.to("cpu")  # images are cached; leaves GPU memory for the text tower
+
+    def encode(texts):
+        tok = proc(text=texts, padding="max_length", max_length=max_len, truncation=True, return_tensors="pt").to(dev)
+        with torch.autocast(torch.device(dev).type, dtype=torch.bfloat16, enabled=args.amp):
+            t = model.get_text_features(**tok)
+        return torch.nn.functional.normalize(t.float(), dim=-1)
 
     train = caps[caps.split == "train"]
     if args.train_col:
@@ -71,15 +82,20 @@ def main():
             perm = torch.randperm(len(texts)); tot = 0.0
             for b in range(0, len(texts), args.batch_size):
                 sel = perm[b:b + args.batch_size]
-                tok = proc(text=[texts[i] for i in sel], padding="max_length", max_length=64, truncation=True, return_tensors="pt").to(dev)
-                t = torch.nn.functional.normalize(model.get_text_features(**tok), dim=-1)
+                t = encode([texts[i] for i in sel])
                 im = img_emb[tidx[sel]].to(dev)
-                logits = t @ im.T * model.logit_scale.exp() + model.logit_bias
-                labels = 2 * torch.eye(len(sel), device=dev) - 1  # SigLIP sigmoid loss
-                loss = -torch.nn.functional.logsigmoid(labels * logits).sum() / len(sel)
+                logits = t @ im.T * model.logit_scale.exp()
+                if sigmoid:
+                    labels = 2 * torch.eye(len(sel), device=dev) - 1
+                    loss = -torch.nn.functional.logsigmoid(labels * (logits + model.logit_bias)).sum() / len(sel)
+                else:
+                    target = torch.arange(len(sel), device=dev)
+                    loss = (torch.nn.functional.cross_entropy(logits, target) + torch.nn.functional.cross_entropy(logits.T, target)) / 2
                 opt.zero_grad(); loss.backward(); opt.step(); tot += loss.item()
             print(f"epoch {ep + 1} loss {tot / max(1, len(texts) // args.batch_size):.4f}")
     model.eval()
+    if args.save_model:
+        model.save_pretrained(args.save_model); proc.save_pretrained(args.save_model)
 
     val = caps[(caps.split == "validation")].dropna(subset=[args.eval_col])
     val_img_pos = sorted({pos[int(i)] for i in val.image_id}); remap = {p: k for k, p in enumerate(val_img_pos)}
@@ -87,11 +103,13 @@ def main():
     with torch.no_grad():
         txt = []
         for b in range(0, len(val), 512):
-            tok = proc(text=val[args.eval_col].iloc[b:b + 512].tolist(), padding="max_length", max_length=64, truncation=True, return_tensors="pt").to(dev)
-            txt.append(torch.nn.functional.normalize(model.get_text_features(**tok), dim=-1).cpu())
+            txt.append(encode(val[args.eval_col].iloc[b:b + 512].tolist()).cpu())
         sim = (torch.cat(txt) @ img_emb[val_img_pos].T).numpy()
-    res = {"condition": args.condition, "train_col": args.train_col, "n_train": int(len(train)) if args.train_col else 0, "eval_col": args.eval_col, "seed": args.seed, **recall_at_k(sim, gt)}
-    out = RESULTS / "retrieval"; out.mkdir(parents=True, exist_ok=True)
+    res = {"model": args.model, "condition": args.condition, "train_col": args.train_col, "n_train": int(len(train)) if args.train_col else 0, "eval_col": args.eval_col, "seed": args.seed, **recall_at_k(sim, gt)}
+    out = RESULTS / "retrieval"  # the main model's results sit at the top level; every other model gets a folder
+    if args.model != SIGLIP2_BASE:
+        out /= args.model.split("/")[-1]
+    out.mkdir(parents=True, exist_ok=True)
     (out / f"{args.condition}_s{args.seed}.json").write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
 
