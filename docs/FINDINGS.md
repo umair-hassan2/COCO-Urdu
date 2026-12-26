@@ -11,6 +11,9 @@ mentions v1, so anything whose subject is v1 is internal regardless of how solid
 |---|---|---|
 | Finding 1 — cross-script substitution | **PAPER** | §4, machine translation |
 | Finding 2 — refusals in the corpus | **PAPER** | §4, machine translation |
+| Finding 4 — recurring wrong words | **PAPER** | dataset quality / limitations |
+| Results — human study | **PAPER** | human evaluation; provisional until the re-rating |
+| Benchmarking results — Urdu retrieval | **PAPER** | downstream evaluation; initial, one model |
 | Finding 3 — v1 Table 2 inflation | **INTERNAL** | subject is v1; it is why v2 never refines references |
 
 ---
@@ -391,3 +394,193 @@ that produced it.
 This is the motivation for v2. It is also a general methodological point: an LLM refinement loop
 that touches the reference destroys the evaluation, and the failure is silent — every number looks
 better, which is exactly what makes it convincing.
+
+---
+
+## Finding 4 — A few common objects are repeatedly translated with the wrong word
+
+> **PAPER** — dataset quality / limitations.
+
+**Date:** 2026-12-26 · **Affects:** the current corpus (317,549 captions) · **Status:** to be fixed before release
+**Reproduce:** `python scripts/18_wrong_words.py`
+
+### What is broken
+
+The sentence is fluent Urdu in the right script, but the object is a different thing: a giraffe becomes
+زیرہ (cumin), a tennis racket راکٹ (rocket), a living room کمرۂ اجلاس (meeting room).
+
+### How much
+
+| error                               |   captions |   of |   rate_% |   kiwi_wrong |   kiwi_rest |   wrong_scoring_>=0.7_% |
+|:------------------------------------|-----------:|-----:|---------:|-------------:|------------:|------------------------:|
+| giraffe -> cumin (زیرہ)             |       1370 | 6633 |   20.654 |        0.641 |       0.783 |                  23.796 |
+| racket -> rocket (راکٹ)             |        863 | 9118 |    9.465 |        0.819 |       0.805 |                  97.335 |
+| fire hydrant -> volcano (آتش فشاں)  |        607 | 2786 |   21.788 |        0.728 |       0.794 |                  67.051 |
+| teddy bear -> wolf (بھیڑیا)         |        509 | 6022 |    8.452 |        0.717 |       0.752 |                  62.868 |
+| living room -> meeting room (اجلاس) |        464 | 6692 |    6.934 |        0.808 |       0.793 |                  97.629 |
+| giraffe -> zebra (زیبرا)            |        416 | 6278 |    6.626 |        0.777 |       0.751 |                  85.817 |
+| teddy -> locust (ٹڈی)               |        384 | 2752 |   13.953 |        0.713 |       0.747 |                  61.979 |
+| scissors -> raw/other (کچّی)        |        206 |  967 |   21.303 |        0.645 |       0.722 |                  26.699 |
+| computer mouse -> rat (چوہا)        |         59 |  729 |    8.093 |        0.748 |       0.809 |                  76.271 |
+| groom -> son-in-law (داماد)         |         23 |  164 |   14.024 |        0.82  |       0.816 |                  91.304 |
+| apron -> forehead (پیشانی)          |         20 |  133 |   15.038 |        0.736 |       0.783 |                  70     |
+
+Any: 4,913 of 317,549 captions (1.55%). COMET-Kiwi 0.727 vs 0.791 elsewhere; 63% of affected captions score >= 0.7.
+
+A lower bound: the rules come from reading the top Urdu words for ~285 frequent objects, not verbs,
+attributes or rare nouns, and misspellings (زیرافہ, ٹماٹم) are not counted. The low-rated study captions show
+more of the same kind: teddy as گڈھے / گڑھے (pit), and elephant trunk as ترچھے (slanted) or the non-word ترُت.
+
+### Likely causes
+
+Observed, from the errors themselves:
+
+1. **Look-alike words.** The output is a real Urdu word spelled almost like the right one: زرافہ → زیرہ (cumin),
+   ریکٹ → راکٹ (rocket), ٹیڈی → ٹڈی (locust).
+2. **Wrong sense or a literal reading.** fire hydrant → آتش فشاں (volcano; آتش is "fire"), living room →
+   کمرۂ اجلاس (meeting room), seen again in groom → داماد (son-in-law).
+3. **Unreliable choice, not a missing word.** 73% of the 6,633 giraffe captions have neither giraffe error, so the
+   model often produces a correct or near-correct form. Decoding is greedy, so each error is reproducible.
+
+Hypotheses, **untested; the paper must not state them as fact**: these object names are rare in the model's Urdu
+training data, and 4-bit quantization (W4A16) blurs the choice between near-identical words, as proposed for
+Finding 1. Test: re-translate the affected captions with the unquantized model and compare error rates.
+
+Why the checks missed it: every wrong word is a valid Urdu word in the right script, so the script and lexicon
+checks pass, and COMET-Kiwi still scores 63% of these captions at 0.7 or above.
+
+### Which way it moves the numbers
+
+| number | effect | size |
+|---|---|---|
+| COMET-Kiwi corpus mean | barely moves | about 0.001 if affected captions scored like the rest |
+| COMET-Kiwi on the affected captions | **too generous** | −0.06 for an error humans mark down by ~47 of 100 points |
+| Human adequacy | correctly lowered, not biased | about 0.6 points at the corpus rate (three raters, see below) |
+| Retrieval, all queries | slightly **underestimated** | trained R@10 50.8 as released, 51.1 with the query words corrected |
+| Retrieval, affected queries only | underestimated | trained R@10 38.3 as released, 54.9 corrected |
+
+Retrieval numbers are a small test (3% of training captions, one epoch, one seed; 397 affected and 3,000
+other validation queries against all 5,000 images). Training on corrected captions gave 50.7 on corrected
+queries, against 51.1 when trained on the released ones: no measurable difference at this scale.
+
+### What fixing would gain in the human study
+
+All three raters, 300 captions (9 affected), mean over raters; 95% intervals from resampling captions.
+
+| | adequacy | fluency |
+|---|---|---|
+| affected vs other captions (unweighted) | 48.0 vs 88.3 | 62.5 vs 84.2 |
+| corpus-weighted mean now | **88.3** (86.8–89.7) | **84.6** (83.2–86.0) |
+| without the affected captions | 89.4 (88.0–90.6) | 85.2 (83.8–86.5) |
+| gain at the true corpus rate of 1.55% | **+0.6** (0.4–0.8) | +0.3 (0.1–0.6) |
+
+The gain assumes that a repaired caption scores like an average unaffected one. It is an upper estimate, since a
+repaired caption may contain other errors. The 9 affected captions are 6 of the 18 captions rated below 60 and
+account for 11% of all lost adequacy points.
+
+### Decision (2026-12-26): fix before release, and say so in the paper
+
+The corpus stays unchanged until all ratings and the current runs finish. Then:
+
+1. Search the whole corpus more widely (verbs, colours, rarer nouns). The first words were noticed through one
+   rater's low scores; fixing only those would improve the study captions more than the rest of the corpus.
+2. Review the word map by hand and apply it to the whole corpus, keeping the unfixed file as evidence.
+3. Re-measure, so every reported number describes the released version: COMET-Kiwi on the changed captions,
+   the other QE metrics on the changed study captions, and retrieval in full.
+4. Have the raters re-rate the affected study captions (9 so far), mixed with unchanged ones.
+
+Draft wording, **true only after steps 1–4**; fill in the brackets:
+
+> Inspecting the translations of frequent objects revealed recurring wrong-word errors, typically a similarly
+> spelled or semantically related Urdu word (e.g., *giraffe* rendered as زیرہ, "cumin"), in at least 1.55% of
+> captions. We corrected [N] captions with a manually reviewed word map before release and re-rated the affected
+> study items; all reported results use the corrected corpus.
+
+---
+
+## Results: human study (**PAPER**)
+
+300 validation-study captions from the released corpus, stratified on COMET-Kiwi, each scored 0–100 for adequacy and
+fluency with error tags. Three raters, 700 ratings: 100 captions rated by all three, 200 by two. Means are weighted
+back to the corpus; intervals are 95% bootstrap over captions.
+
+| | mean | 95% CI |
+|---|---|---|
+| adequacy | **88.3** | 86.7–89.7 |
+| fluency | **84.6** | 83.2–86.0 |
+
+Share of ratings with each error tag, minor cases included: mistranslation 26.6%, gender/number agreement 8.5%,
+spelling 7.2%, word order 3.9%, addition 2.7%, omission 1.5%, untranslated 1.4%.
+
+The paper reports means, not rater agreement, and does not describe the raters as independent (see `NOTES.md`,
+2026-12-27). **Provisional:** measured before the wrong-word fix; the affected captions get re-rated after it.
+
+---
+
+## Benchmarking results (**PAPER**, initial)
+
+> **Initial numbers, 2026-12-27: one model, before the wrong-word fix.** They will be replaced by the final runs on
+> three models (SigLIP 2 base, SigLIP 2 SO400M, MetaCLIP 2 Worldwide-Huge). Do not copy them into the final paper.
+
+**Question.** Does training on COCO-Urdu improve a multilingual image-text model on Urdu image retrieval?
+
+**Setup**
+
+| | |
+|---|---|
+| Model | `google/siglip2-base-patch16-224`, 375M parameters |
+| Trained part | text tower only; image tower frozen, image embeddings cached |
+| Training | 2 epochs, batch 256, AdamW, lr 2e-5, weight decay 0.01, SigLIP sigmoid loss, Colab L4, about 43 min per run |
+| Training captions | 292,557 Urdu, or 292,821 English (control) |
+| Test | 5,000 validation images, Urdu captions as queries in every condition |
+| Seeds | 3 per trained condition; mean ± standard deviation |
+
+**Text→image** (Recall@K, %)
+
+| | R@1 | R@5 | R@10 |
+|---|---|---|---|
+| Untrained | 2.4 | 7.2 | 11.0 |
+| Trained on English captions | 4.1 ± 0.3 | 10.8 ± 0.4 | 15.4 ± 0.6 |
+| **Trained on COCO-Urdu** | 45.7 ± 0.1 | 73.1 ± 0.2 | 82.5 ± 0.2 |
+
+**Image→text** (Recall@K, %)
+
+| | R@1 | R@5 | R@10 |
+|---|---|---|---|
+| Untrained | 7.0 | 17.7 | 24.3 |
+| Trained on English captions | 10.3 ± 0.6 | 22.8 ± 0.7 | 30.6 ± 0.3 |
+| **Trained on COCO-Urdu** | 64.8 ± 0.5 | 87.1 ± 0.1 | 92.9 ± 0.2 |
+
+**What the numbers show**
+
+1. **Large gain.** Text→image R@10 rises from 11.0 to 82.5 (7.5×), R@1 from 2.4 to 45.7.
+2. **It comes from the Urdu captions.** The same training on the English captions gives only 4–9% of the gain,
+   depending on the measure.
+3. **It is stable.** The standard deviation over seeds is at most 0.5 points for the Urdu-trained model.
+4. **Urdu reaches the level English had.** The untrained model with English captions as queries gets text→image R@1
+   48.0 and R@10 80.8 on the same images; the Urdu-trained model with Urdu queries gets 45.7 and 82.5.
+
+**Limits to state**
+
+- The test captions come from the same translation system as the training captions, so part of the gain may be
+  familiarity with that system's style. It does not measure Urdu written by people.
+- One model so far, so nothing yet shows that the gain carries over to other models.
+- The learning rate and number of epochs were not tuned.
+- The wrong words of Finding 4 are still in the training and test captions. A small test suggests they lower the
+  scores slightly rather than inflate them.
+
+<details><summary>Every run</summary>
+
+| condition | seed | t2i R@1 | t2i R@5 | t2i R@10 | i2t R@1 | i2t R@5 | i2t R@10 |
+|---|---|---|---|---|---|---|---|
+| Untrained | 0 | 2.40 | 7.18 | 10.99 | 7.00 | 17.70 | 24.34 |
+| Trained on English captions | 0 | 4.31 | 11.21 | 15.93 | 10.34 | 23.38 | 30.66 |
+| Trained on English captions | 1 | 4.26 | 10.92 | 15.40 | 10.88 | 22.92 | 30.94 |
+| Trained on English captions | 2 | 3.81 | 10.40 | 14.80 | 9.78 | 21.96 | 30.26 |
+| Trained on COCO-Urdu | 0 | 45.64 | 73.37 | 82.62 | 64.42 | 87.06 | 92.60 |
+| Trained on COCO-Urdu | 1 | 45.65 | 72.94 | 82.33 | 64.70 | 87.24 | 93.06 |
+| Trained on COCO-Urdu | 2 | 45.75 | 73.10 | 82.60 | 65.40 | 87.10 | 92.90 |
+
+</details>
+
+Source: `results/retrieval/*.json`, `scripts/08_retrieval.py`. The weights of these runs were not saved.
