@@ -24,11 +24,14 @@ FEW_SHOT = [
 ]
 
 _QUOTES = re.compile(r'^["“”\'«»\s]+|["“”\'«»\s]+$')
+# Qwen3 emits an (empty) reasoning block even with thinking disabled through the chat template.
+_THINK = re.compile(r"<think>.*?</think>", re.S)
 
 
 def parse_translation(text: str) -> str:
-    """Take the first non-empty line, strip quotes/labels the model might add."""
-    for line in (text or "").strip().splitlines():
+    """Take the first non-empty line, strip quotes/labels/reasoning blocks the model might add."""
+    text = _THINK.sub("", text or "")
+    for line in text.strip().splitlines():
         line = line.strip()
         if not line:
             continue

@@ -127,15 +127,42 @@ def _build_image_meta() -> pd.DataFrame:
     return read_hf_parquet(DS_IMAGES_V1, cols)
 
 
-def load_translations(system: str) -> pd.DataFrame:
-    """A system's translations: columns uid, ur_<system>. Produced by scripts/03_*.py."""
-    path = DATA / "translations" / f"{system}.parquet"
+def translation_path(system: str, raw: bool = False) -> Path:
+    """Where a system's corpus lives. The repaired file (cross-script repairs applied, refusals
+    excluded -- scripts/15_apply_repairs.py) wins over the raw model output unless `raw` is set;
+    downstream steps consume what will be released, the raw file is evidence for FINDINGS.md."""
+    d = DATA / "translations"
+    repaired = d / f"{system}_repaired.parquet"
+    return repaired if (repaired.exists() and not raw) else d / f"{system}.parquet"
+
+
+def load_translations(system: str, raw: bool = False) -> pd.DataFrame:
+    """A system's translations: columns uid, caption_en, ur_<system>. Produced by scripts/03_translate_vllm.py."""
+    if system == "seamless":
+        return load_captions_v1()[["uid", "caption_en", "ur_seamless"]]
+    path = translation_path(system, raw)
     if not path.exists():
-        raise FileNotFoundError(f"{path} — run scripts/03_translate_*.py --system {system}")
+        raise FileNotFoundError(f"{path} — run scripts/03_translate_vllm.py --system {system}")
     return pd.read_parquet(path)
+
+
+def load_translations_wide(systems: list[str], raw: bool = False) -> pd.DataFrame:
+    """One row per uid with image_id, split, caption_en and a `ur_<system>` column per system.
+    Outer-joined: a caption a system refused on (and that was excluded) is NaN for that system."""
+    # 92 source rows repeat a uid (same image, same English caption); keep one
+    wide = load_captions_v1()[["uid", "image_id", "split", "caption_en", "ur_seamless"]].drop_duplicates("uid")
+    if "seamless" not in systems:
+        wide = wide.drop(columns="ur_seamless")
+    for s in systems:
+        if s == "seamless":
+            continue
+        t = load_translations(s, raw)
+        wide = wide.merge(t[["uid", f"ur_{s}"]], on="uid", how="left")
+    return wide
 
 
 def coco_image_url(image_id: int, split: str = "train") -> str:
     """Public COCO image URL (train2017 / val2017). Used by the rating tool; no image hosting needed."""
     sub = "val2017" if split == "validation" else "train2017"
-    return f"http://images.cocodataset.org/{sub}/{int(image_id):012d}.jpg"
+    # S3 path-style: images.cocodataset.org has no valid certificate, so browsers block it on an https page
+    return f"https://s3.amazonaws.com/images.cocodataset.org/{sub}/{int(image_id):012d}.jpg"
