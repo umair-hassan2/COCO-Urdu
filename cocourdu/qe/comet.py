@@ -19,5 +19,6 @@ class CometQE:
         data = [{"src": s, "mt": m} for s, m in zip(src, mt)]
         kw = {"batch_size": self.batch_size, "gpus": self.gpus, "progress_bar": True}
         if self.accelerator:
-            kw.update(accelerator="mps", devices=1, gpus=0)
+            # comet sets a fork context whenever MPS exists, and torch rejects that with 0 workers
+            kw.update(accelerator="mps", devices=1, gpus=0, num_workers=2)
         return list(self.model.predict(data, **kw).scores)

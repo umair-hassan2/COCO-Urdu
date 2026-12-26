@@ -27,16 +27,19 @@ Four numbers describe the same dataset; state them once so they are not read as 
 | images | 63,549 | 58,549 train + 5,000 val |
 | source caption rows | 317,921 | as published |
 | captions translated | 317,829 | 92 rows share a `uid` and are de-duplicated before generation |
-| **released corpus** | **317,549** | 280 refusal captions excluded (Finding 2) |
+| after removing refusals | 317,433 | 396 refusal captions excluded (Finding 2) |
+| **released corpus** | **317,288** | 139 annotator notes excluded (the English says there is no image, or that it cannot be seen or identified) and 6 looped outputs |
 
-Mean 5.00 captions per image, range 5–7.
+Mean 4.99 captions per image, range 1–7 (98.9% of images have exactly 5).
 
 Reference-free quality over the released corpus, COMET-Kiwi (`Unbabel/wmt22-cometkiwi-da`),
 `scripts/11_comet_full.py` → `data/qe_full/comet_kiwi.parquet`:
 
 | mean | median | std | < 0.7 | < 0.5 |
 |---|---|---|---|---|
-| 0.790 | 0.811 | 0.069 | 11.1% | 0.19% |
+| 0.792 | 0.812 | 0.067 | 10.5% | 0.14% |
+
+Every released caption is scored (317,288), after the word fix and all removals.
 
 ---
 
@@ -237,7 +240,7 @@ without rendering right-to-left text.
 
 ## Finding 2 — The translator refuses to translate, and the refusal lands in the corpus
 
-> **PAPER** — §4 machine translation. The 280 captions are excluded from the release; the finding,
+> **PAPER** — §4 machine translation. The 396 captions (280 + 116, see "Second pass") are excluded from the release; the finding,
 > the mechanism and the verbatim model output are all reportable from `repairs/excluded_refusals.tsv`.
 
 **Date:** 2026-11-14 · **Affects:** the 2026-11-12 Gemma 3 27B run (317,829 captions as generated)
@@ -325,6 +328,30 @@ The exclusion is 0.088% of the corpus, but it is not a random 0.088%: these capt
 slang-heavy and typo-ridden tail of MS-COCO. The released corpus is therefore marginally easier
 than MS-COCO itself, and the datasheet should say so.
 
+### Second pass, 2026-12-27: 116 more removed
+
+The first pass missed mainly clarification requests: the model asks about a typo or an unfinished sentence instead of
+translating (*"I'm sorry, I did not understand 'yRd', please explain"*). A wider phrase search plus a read-through
+found 116 more. They are removed the same way and listed in the same file with status `excluded`, without a hand
+translation. None was in the human study.
+
+| | captions | share of 317,829 generated |
+|---|---|---|
+| first pass (tables above) | 280 | 0.088% |
+| second pass | 116 | 0.036% |
+| **total** | **396** | **0.125%** |
+
+That left **317,433** captions. 63,547 of the 63,549 images have at least one caption; this
+pass removed no image completely. The search relies on phrases, so a few may remain.
+
+Also removed, though not refusals:
+
+- 139 captions whose English is itself an annotator note (*"There is no image here to provide a caption for"*, *"I am
+  unable to see the image above"*) and whose Urdu translates it: `repairs/excluded_annotator_notes.tsv`.
+- 6 captions where the model repeats a phrase in a loop: `repairs/excluded_loops.tsv`.
+
+The corpus is now **317,288** captions: 317,829 − 396 − 139 − 6.
+
 ### Why it matters for the paper
 
 This is a failure mode that **only exists for LLM-based translation**, and it is invisible to
@@ -401,8 +428,8 @@ better, which is exactly what makes it convincing.
 
 > **PAPER** — dataset quality / limitations.
 
-**Date:** 2026-12-26 · **Affects:** the current corpus (317,549 captions) · **Status:** to be fixed before release
-**Reproduce:** `python scripts/18_wrong_words.py`
+**Date:** 2026-12-26 · **Affects:** the corpus before the fix (317,549 captions) · **Status:** fixed 2026-12-27, see "What was fixed"
+**Reproduce:** `python scripts/18_wrong_words.py` (measurement) · `python scripts/19_fix_wrong_words.py` (fix)
 
 ### What is broken
 
@@ -462,6 +489,50 @@ checks pass, and COMET-Kiwi still scores 63% of these captions at 0.7 or above.
 Retrieval numbers are a small test (3% of training captions, one epoch, one seed; 397 affected and 3,000
 other validation queries against all 5,000 images). Training on corrected captions gave 50.7 on corrected
 queries, against 51.1 when trained on the released ones: no measurable difference at this scale.
+
+### What was fixed
+
+A wider search (for 1,867 frequent English words, the Urdu words that go with them) found more words of the same
+kind. 8,537 of 317,288 captions (2.69%) were changed. The twelve largest of 42 groups; the full table is `results/wrong_words_fixed.md`:
+
+| English | Wrong Urdu word(s) | It means | Now | Captions | Likely cause |
+|---|---|---|---|---:|---|
+| giraffe | زیرہ، زیرے، زیروں، زیرا | cumin | زرافہ | 1,371 | look-alike |
+| sink | ڈوب، ڈوبے، ڈوبی، ڈوبا | slope / drown / washerman | سنک | 978 | other sense |
+| racket | راکٹ، راکٹس، راکٹوں | rocket | ریکٹ | 865 | look-alike |
+| living room | اجلاس، معیشت، اجتماع | meeting / gathering / economy | رہنے کا کمرہ | 684 | other sense |
+| fire hydrant | آتش فشاں | volcano | فائر ہائیڈرنٹ | 607 | other sense |
+| teddy bear / bear | بھیڑیا، بھیڑیے، بھیڑئے، بھیڑیوں | wolf | ٹیڈی بیئر / ریچھ | 521 | related thing |
+| umbrella | چھتے، چھتوں، چھتا | beehive / roof | چھاتا | 460 | look-alike |
+| giraffe | زیبرا، زیبراؤں، زیبراف، زیبروں | zebra | زرافہ | 414 | related thing |
+| teddy bear | ٹڈی، ٹڈیاں، ٹڈیوں، ٹڈے | locust | ٹیڈی بیئر | 384 | look-alike |
+| plate | تختے، تختوں | plank | پلیٹ | 384 | other sense |
+| scissors | کچی، کچھی، کچیاں، کچیوں | raw / not a word | قینچی | 309 | look-alike |
+| stuffed toy / doll / teddy bear | گڑھے، گڈھے، گڑھیوں، گڑھا | pit | کھلونا / گڑیا / ٹیڈی بیئر | 278 | look-alike |
+
+Causes are our reading of the word pairs, not measured:
+
+| Likely cause | What it means | Captions |
+|---|---|---:|
+| look-alike | a real or invented Urdu word that looks or sounds like the right one | 4,547 |
+| other sense | a correct translation of the English word in another sense, or of only part of it | 2,796 |
+| related thing | a different thing of the same kind | 1,122 |
+| unclear | no clear link | 116 |
+
+- **Other sense.** تختہ is a correct word for a plank or board, but not for a plate of food. The Urdu word fits the
+  English word in another context.
+- **Look-alike.** The Urdu word is close in spelling or sound to the right one: زرافہ → زیرہ, ریکٹ → راکٹ, بیکن → بیگن.
+
+How: rules match an English word together with its wrong Urdu word, replace it, and adjust the words that must agree
+with it. 66 captions were corrected by hand. Only matched captions changed; the text before the fix is kept in
+`gemma27b_repaired_before_word_fix.parquet`, and every change is in `word_fixes.parquet`.
+
+Effect on COMET-Kiwi: 0.725 → 0.784 on the changed captions, 0.7904 → 0.7919 over the whole corpus; 21% of the
+changed captions scored lower than before.
+
+Limits: this fixes recurring words only. Misspellings are not fixed: about 1,590 of 6,628 giraffe captions still lack the
+standard زرافہ, 1,255 of them with a recognisable variant such as زیرافہ or ذرافہ. Rare wrong words remain, and so may some gender or number slips next to a
+replaced word; neither rate has been measured. A few fixes keep other errors the caption already had.
 
 ### What fixing would gain in the human study
 

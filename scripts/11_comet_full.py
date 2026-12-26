@@ -24,11 +24,23 @@ def main():
                     help="explicit parquet for a single --systems entry; default "
                          "data/translations/<system>.parquet. Use it to score the repaired corpus "
                          "while keeping the system name (and column) as <system>.")
+    ap.add_argument("--rescore", default=None,
+                    help="parquet with uid, caption_en, after (scripts/19_fix_wrong_words.py): score only these "
+                         "captions again and replace their rows")
     args = ap.parse_args()
     log = get_logger()
     out_dir = DATA / "qe_full"; out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "comet_kiwi.parquet"
     done = pd.read_parquet(out) if out.exists() else pd.DataFrame(columns=["uid", "system", "score"])
+    if args.rescore:
+        t, s = pd.read_parquet(args.rescore), args.systems[0]
+        old = (done.system == s) & done.uid.isin(t.uid)
+        new = dict(zip(t.uid, CometQE(batch_size=args.batch_size).score(t.caption_en.tolist(), t.after.tolist())))
+        log.info(f"{s}: rescored {len(t):,}: {done.score[old].mean():.3f} -> {sum(new.values()) / len(new):.3f}")
+        done.loc[old, "score"] = done.uid[old].map(new)
+        done.to_parquet(out, index=False)
+        log.info(f"{s}: corpus mean {done.score[done.system == s].mean():.4f}")
+        return
     caps = load_captions_v1()[["uid", "caption_en", "ur_seamless"]]
     scorer = CometQE(batch_size=args.batch_size)
     for s in args.systems:

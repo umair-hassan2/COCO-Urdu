@@ -33,8 +33,13 @@ RULES={
 }
 
 def main():
+    # measure the text and scores from before scripts/19_fix_wrong_words.py, when they have been kept
+    before = DATA / "translations" / "gemma27b_repaired_before_word_fix.parquet"
     t = load_translations("gemma27b")
-    qe = pd.read_parquet(DATA / "qe_full" / "comet_kiwi.parquet")
+    if before.exists():
+        t["ur_gemma27b"] = t.uid.map(pd.read_parquet(before).drop_duplicates("uid").set_index("uid").ur_gemma27b)
+    old_qe = DATA / "qe_full" / "comet_kiwi_before_word_fix.parquet"
+    qe = pd.read_parquet(old_qe if old_qe.exists() else DATA / "qe_full" / "comet_kiwi.parquet")
     t["qe"] = t.uid.map(qe[qe.system == "gemma27b"].drop_duplicates("uid").set_index("uid").score)
     t["rules"] = ""
     rows = []
