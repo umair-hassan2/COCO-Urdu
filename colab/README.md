@@ -3,7 +3,7 @@
 Every job is resumable. Pick **A100** only for the 27B translation; everything else runs on **L4**.
 
 Notebooks live beside this file: `01_translate_gemma.ipynb`, `02_comet_full.ipynb`,
-`03_xcomet_study.ipynb`, `04_vlm_baselines.ipynb`. Open them in Colab with
+`03_xcomet_study.ipynb`, `04_vlm_baselines.ipynb`, `05_retrieval.ipynb`. Open them in Colab with
 **File → Open notebook → GitHub → `umair-hassan2/COCO-Urdu`, branch `v2`**. Each notebook clones
 the repo and runs `git pull`, so edit locally, push, and re-run the setup cell to pick up changes.
 
@@ -17,13 +17,13 @@ Mac and Colab steps **interleave** — they are not two separate phases. Run top
 | 2 | Mac | `02_embed_images.py` (~1 h MPS) | → `data/embeddings/`; only step 10 needs it, so start it early in the background |
 | 3 | **Colab NB01** (A100) | sanity pass 1K → read report → full run | → `data/translations/gemma27b.parquet`, pushed to the artifacts repo — **everything below waits on this** |
 | 4 | Mac | `04_sanity_check.py --translations ...` | needs the lexicon from step 1; gate before spending the rest of the A100 units |
-| 5 | Mac | `05_build_study.py --raters ...` | globs `data/translations/*.parquet` → `data/study/items.jsonl` |
+| 5 | Mac | `05_build_study.py --n 300 --core 100 --raters rater1 rater2 rater3` | repaired gemma27b + step 8 scores → `data/study/items.jsonl` |
 | 6 | Mac | `06_score_qe.py --metrics comet_kiwi metricx siglip2` | → `data/study/qe_scores.parquet` |
 | 6b | **Colab NB03** (L4) | `06_score_qe.py --metrics xcomet` | **required — this Mac has 24 GB**; `sync.py push data/study/items.jsonl` first, `sync.py pull data/study/qe_scores.parquet` after |
-| 7 | Mac | rating tool → `07_analyze_ratings.py` | → `results/ratings.sqlite`, `results/human_study/` (and the QE weights step 9 uses) |
+| 7 | Mac | rating tool → `07_analyze_ratings.py` | → `results/ratings.sqlite`, `results/human_study/` |
 | 8 | **Colab NB02** (L4) | `11_comet_full.py --systems gemma27b` | **run this before step 5** — it stratifies the study sample → `data/qe_full/comet_kiwi.parquet`; `sync.py pull data/qe_full` on the Mac |
-| 9 | Mac | `08_retrieval.py --condition ...` (`zero_shot`, `gemma27b`, `english`) | needs step 2 embeddings |
-| 11 | **Colab NB04** (L4) | VLM baselines | **no dependencies** — good filler whenever units are idle |
+| 9 | **Colab NB05** (A100) | `08_retrieval.py` — `zero_shot`, then `gemma27b` and `english` × 3 seeds | needs step 2 embeddings: `sync.py push data/embeddings/siglip2-base-patch16-224` first; `sync.py pull results/retrieval` after |
+| 11 | **Colab NB04** (L4) | VLM baselines | needs only `gemma27b_repaired.parquet` (the references; the notebook pulls it) — good filler whenever units are idle |
 | 12 | Mac | `12_figures.py` | after 07 and 08 |
 
 ## Moving files between the Mac and Colab
@@ -103,6 +103,7 @@ Writes `data/qe_full/comet_kiwi.parquet` (`uid, system, score`), resumable per s
 
 ## 4. Zero-shot VLM captioning baselines (L4, ~5–7 units each)
 ```python
+!python scripts/sync.py pull data/translations/gemma27b_repaired.parquet   # the references
 !python -u scripts/10_vlm_zero_shot.py --model Qwen/Qwen2.5-VL-7B-Instruct --n 500
 !python -u scripts/10_vlm_zero_shot.py --model google/gemma-3-12b-it --n 500
 ```

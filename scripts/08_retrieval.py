@@ -1,12 +1,12 @@
 """Urdu text->image / image->text retrieval on cached SigLIP 2 image embeddings (runs on Mac MPS, no Colab).
 
 Vision tower is frozen (embeddings cached by 02_embed_images.py); only the text tower is trained with the SigLIP
-sigmoid loss. Conditions = which Urdu column to train on. Eval on the 5K validation images (25K captions).
+sigmoid loss. Conditions = which column to train on. Eval on the 5K validation images (25K captions), with the
+released Urdu captions as queries for every condition. Those are machine-translated by the same system the gemma27b
+condition trains on, so part of its gain is familiarity with that translator's style: say so when reporting it.
   python scripts/08_retrieval.py --condition zero_shot
-  python scripts/08_retrieval.py --condition seamless   --train-col ur_seamless
   python scripts/08_retrieval.py --condition gemma27b   --train-col ur_gemma27b
   python scripts/08_retrieval.py --condition english    --train-col caption_en
-  python scripts/08_retrieval.py --condition qe_top50   --train-col ur_qe_selected --filter-quantile 0.5
 """
 import argparse
 import json
@@ -14,12 +14,11 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cocourdu import DATA, RESULTS
-from cocourdu.data import load_captions_v1, load_translations
+from cocourdu.data import load_translations_wide
 from cocourdu.qe.siglip import SIGLIP2_BASE, SigLIP2
 
 
@@ -42,29 +41,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--condition", required=True)
     ap.add_argument("--train-col", default=None, help="column with training captions; None = zero-shot eval only")
-    ap.add_argument("--eval-col", default="ur_seamless", help="validation captions to retrieve with")
+    ap.add_argument("--eval-col", default="ur_gemma27b", help="validation captions to retrieve with")
     ap.add_argument("--model", default=SIGLIP2_BASE)
     ap.add_argument("--epochs", type=int, default=2); ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--batch-size", type=int, default=256); ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--filter-quantile", type=float, default=None, help="keep train rows with qe_score above this quantile")
-    ap.add_argument("--qe-col", default="final_score"); ap.add_argument("--random-subset-frac", type=float, default=None)
+    ap.add_argument("--random-subset-frac", type=float, default=None)
     args = ap.parse_args()
     torch.manual_seed(args.seed); np.random.seed(args.seed)
 
     emb_dir = DATA / "embeddings" / args.model.split("/")[-1]
     ids = np.load(emb_dir / "image_ids.npy"); img_emb = torch.tensor(np.load(emb_dir / "image_emb.npy").astype(np.float32))
     splits = np.load(emb_dir / "splits.npy"); pos = {int(i): k for k, i in enumerate(ids)}
-    caps = load_captions_v1()
-    for p in sorted((DATA / "translations").glob("*.parquet")) if (DATA / "translations").exists() else []:
-        t = pd.read_parquet(p); caps = caps.merge(t[["uid", [c for c in t.columns if c.startswith("ur_")][0]]], on="uid", how="left")
+    cols = {args.train_col, args.eval_col}
+    caps = load_translations_wide(sorted(c.removeprefix("ur_") for c in cols if c and c.startswith("ur_")))
     caps = caps[caps.image_id.isin(pos)]
     enc = SigLIP2(args.model); model, proc, dev = enc.model, enc.proc, enc.device
 
     train = caps[caps.split == "train"]
     if args.train_col:
         train = train.dropna(subset=[args.train_col])
-        if args.filter_quantile is not None:
-            train = train[train[args.qe_col] >= train[args.qe_col].quantile(args.filter_quantile)]
         if args.random_subset_frac:
             train = train.sample(frac=args.random_subset_frac, random_state=args.seed)
         for p in model.vision_model.parameters():
