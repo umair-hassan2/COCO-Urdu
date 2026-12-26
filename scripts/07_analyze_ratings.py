@@ -33,6 +33,12 @@ def main():
     out = RESULTS / "human_study"; out.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(args.db)
     r = pd.read_sql("SELECT * FROM ratings", con)
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name='retags'").fetchone():  # rating_tool/retag.py
+        new = pd.read_sql("SELECT item_id, rater, system, errors AS retag FROM retags", con)
+        r = r.merge(new, on=["item_id", "rater", "system"], how="left")
+        print(f"error tags replaced by the later tagging pass on {int(r.retag.notna().sum())} ratings")
+        r["errors"] = r.retag.where(r.retag.notna(), r.errors)
+        r = r.drop(columns="retag")
     # only this study's raters and items count: test sessions and older study builds share the DB
     study = pd.DataFrame([json.loads(l) for l in (DATA / "study" / "items.jsonl").open(encoding="utf-8")]).set_index("item_id")
     raters = json.loads((DATA / "study" / "assignment.json").read_text())["raters"]
@@ -75,7 +81,9 @@ def main():
     human = human[human.n >= args.min_raters]
     human.assign(qe_score=human.item_id.map(study.qe_score)).to_csv(out / "item_scores.csv", index=False)  # 12_figures F4
     qe_path = DATA / "study" / "qe_scores.parquet"
-    if qe_path.exists():
+    if len(human) < 10:
+        md += [f"_Only {len(human)} items have ≥{args.min_raters} raters — too few for the QE meta-evaluation._", ""]
+    elif qe_path.exists():
         qe = pd.read_parquet(qe_path)
         m = human.merge(qe, on=["item_id", "system"])
         metric_cols = [c for c in qe.columns if c not in {"item_id", "uid", "image_id", "image_url", "system", "caption_en", "ur"}]
