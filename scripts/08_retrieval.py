@@ -38,6 +38,30 @@ def recall_at_k(sim: np.ndarray, gt_img_idx: np.ndarray, ks=(1, 5, 10)) -> dict:
     return out
 
 
+class UsedTokens(torch.nn.Module):
+    """The token embedding table cut down to the tokens in our captions (under 3% of MetaCLIP 2's 900K).
+
+    The other rows never get a gradient, only AdamW's weight decay, so training is the same and needs far less memory.
+    """
+
+    def __init__(self, full: torch.nn.Embedding, used: torch.Tensor):
+        super().__init__()
+        dev = full.weight.device
+        self.full, self.used = [full.to("cpu")], used  # in a list, so it isn't trained or moved to the GPU
+        self.weight = torch.nn.Parameter(full.weight.detach()[used].to(dev))
+        row = torch.full((full.num_embeddings,), -1); row[used] = torch.arange(len(used))
+        self.register_buffer("row", row.to(dev), persistent=False)
+
+    def forward(self, ids):
+        return torch.nn.functional.embedding(self.row[ids], self.weight)  # fails on a token that was left out
+
+    @torch.no_grad()
+    def restore(self, decay: float) -> torch.nn.Embedding:
+        full = self.full[0]
+        full.weight.mul_(decay); full.weight[self.used] = self.weight.cpu()
+        return full
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--condition", required=True)
@@ -48,6 +72,7 @@ def main():
     ap.add_argument("--batch-size", type=int, default=256); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--random-subset-frac", type=float, default=None)
     ap.add_argument("--amp", action="store_true", help="bf16 autocast for the text tower (large models on Colab)")
+    ap.add_argument("--used-tokens", action="store_true", help="train only the token embeddings our captions use (MetaCLIP 2 on an L4)")
     ap.add_argument("--save-model", default=None, help="folder for the trained model and processor (for release on HF)")
     args = ap.parse_args()
     torch.manual_seed(args.seed); np.random.seed(args.seed)
@@ -78,7 +103,18 @@ def main():
             train = train.sample(frac=args.random_subset_frac, random_state=args.seed)
         for p in model.vision_model.parameters():
             p.requires_grad = False
-        opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.01)
+        if args.used_tokens:
+            seen = train[args.train_col].tolist() + caps[caps.split == "validation"][args.eval_col].dropna().tolist()
+            used = {proc.tokenizer.pad_token_id}
+            for b in range(0, len(seen), 20000):
+                used.update(*proc.tokenizer(seen[b:b + 20000], truncation=True, max_length=max_len)["input_ids"])
+            emb = model.text_model.embeddings
+            emb.token_embedding = UsedTokens(emb.token_embedding, torch.tensor(sorted(used)))
+            print(f"training {len(used)} of {model.config.text_config.vocab_size} token embeddings")
+        # the large text towers need 40-60 GB at batch 256 without these two; neither changes the result:
+        # recompute each layer in the backward pass, and update one weight tensor at a time
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.01, foreach=False)
         texts = train[args.train_col].tolist(); tidx = torch.tensor([pos[int(i)] for i in train.image_id])
         model.train(); step_s = []
         for ep in range(args.epochs):
@@ -99,6 +135,8 @@ def main():
                 step_s.append(time.perf_counter() - t0)
             print(f"epoch {ep + 1} loss {tot / max(1, len(texts) // args.batch_size):.4f}")
         print(f"median step {np.median(step_s):.2f} s, first step {step_s[0]:.1f} s, {len(step_s)} steps")
+        if dev == "cuda":
+            print(f"peak GPU memory {torch.cuda.max_memory_allocated() / 2**30:.1f} GB")
     model.eval()
 
     val = caps[(caps.split == "validation")].dropna(subset=[args.eval_col])
@@ -110,6 +148,8 @@ def main():
             txt.append(encode(val[args.eval_col].iloc[b:b + 512].tolist()).cpu())
         sim = (torch.cat(txt) @ img_emb[val_img_pos].T).numpy()
     if args.save_model:  # from the CPU: a TPU tensor has no memory address, which saving needs to find shared weights
+        if args.train_col and args.used_tokens:
+            emb.token_embedding = emb.token_embedding.restore((1 - args.lr * 0.01) ** len(step_s))
         model.to("cpu").save_pretrained(args.save_model); proc.save_pretrained(args.save_model)
     res = {"model": args.model, "condition": args.condition, "train_col": args.train_col, "n_train": int(len(train)) if args.train_col else 0, "eval_col": args.eval_col, "seed": args.seed, **recall_at_k(sim, gt)}
     out = RESULTS / "retrieval"  # the main model's results sit at the top level; every other model gets a folder
