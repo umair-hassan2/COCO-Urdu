@@ -628,6 +628,7 @@ The paper reports means, not rater agreement, and does not describe the raters a
 
 > **Initial numbers, 2026-12-27: one model, before the wrong-word fix.** They will be replaced by the final runs on
 > three models (SigLIP 2 base, SigLIP 2 SO400M, MetaCLIP 2 Worldwide-Huge). Do not copy them into the final paper.
+> The raw files of these runs are in `results/retrieval_before_cleanup/`; the final runs go to `results/retrieval/`.
 
 **Question.** Does training on COCO-Urdu improve a multilingual image-text model on Urdu image retrieval?
 
