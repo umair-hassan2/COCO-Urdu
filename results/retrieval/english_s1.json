@@ -1,0 +1,14 @@
+{
+ "model": "google/siglip2-base-patch16-224",
+ "condition": "english",
+ "train_col": "caption_en",
+ "n_train": 292821,
+ "eval_col": "ur_gemma27b",
+ "seed": 1,
+ "t2i_R@1": 0.0420504605526632,
+ "t2i_R@5": 0.10953143772527033,
+ "t2i_R@10": 0.15462555066079295,
+ "i2t_R@1": 0.1056,
+ "i2t_R@5": 0.2278,
+ "i2t_R@10": 0.3062
+}

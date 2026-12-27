@@ -1,0 +1,14 @@
+{
+ "model": "google/siglip2-so400m-patch14-384",
+ "condition": "zero_shot",
+ "train_col": null,
+ "n_train": 0,
+ "eval_col": "ur_gemma27b",
+ "seed": 0,
+ "t2i_R@1": 0.05814977973568282,
+ "t2i_R@5": 0.1434521425710853,
+ "t2i_R@10": 0.20180216259511413,
+ "i2t_R@1": 0.163,
+ "i2t_R@5": 0.3216,
+ "i2t_R@10": 0.4082
+}

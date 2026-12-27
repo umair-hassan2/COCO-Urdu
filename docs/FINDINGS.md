@@ -14,7 +14,7 @@ mentions v1, so anything whose subject is v1 is internal regardless of how solid
 | Finding 4 — recurring wrong words | **PAPER** | dataset quality / limitations |
 | Results — quality estimation | **PAPER** | quality estimation: whole dataset and study sample |
 | Results — human study | **PAPER** | human evaluation; provisional until the re-rating |
-| Benchmarking results — Urdu retrieval | **PAPER** | downstream evaluation; initial, one model |
+| Benchmarking results — Urdu retrieval | **PAPER** | downstream evaluation; final, three models |
 | Finding 3 — v1 Table 2 inflation | **INTERNAL** | subject is v1; it is why v2 never refines references |
 
 ---
@@ -624,71 +624,203 @@ The paper reports means, not rater agreement, and does not describe the raters a
 
 ---
 
-## Benchmarking results (**PAPER**, initial)
+## Benchmarking results: Urdu image–text retrieval (**PAPER**)
 
-> **Initial numbers, 2026-12-27: one model, before the wrong-word fix.** They will be replaced by the final runs on
-> three models (SigLIP 2 base, SigLIP 2 SO400M, MetaCLIP 2 Worldwide-Huge). Do not copy them into the final paper.
-> The raw files of these runs are in `results/retrieval_before_cleanup/`; the final runs go to `results/retrieval/`.
+**Final, 2026-12-27.** Three models, 21 runs, all on the released corpus (after the word fix and all removals).
 
-**Question.** Does training on COCO-Urdu improve a multilingual image-text model on Urdu image retrieval?
+**Question.** Does training on COCO-Urdu improve multilingual image–text models on Urdu retrieval?
 
-**Setup**
+**Answer.** Yes, for all three. Text→image R@1 rises from 2.4 to 45.8 (SigLIP 2 base), 5.8 to 54.0 (SigLIP 2 SO400M)
+and 27.7 to 46.3 (MetaCLIP 2). Training on the English captions of the same images adds only 1.7 to 3.5 points.
+
+### Data split
+
+| | images | Urdu captions | English captions |
+|---|---:|---:|---:|
+| Training | 58,547 | 292,318 | 292,821 (58,549 images) |
+| Test (our validation split) | 5,000 | 24,970 | not used in the main results |
+
+- No image is in both splits. The two Urdu rows add up to the released corpus, 317,288 captions.
+- The English training set has 503 more captions, and 2 more images: their Urdu translations were removed from the corpus.
+- There is no separate third split. The validation images are the test set, and nothing was tuned or selected on them:
+  every run uses the same fixed settings and is scored once, after its last epoch.
+
+### Models
+
+| Model | Hugging Face ID | Parameters | of which text side | Image size | License |
+|---|---|---:|---:|---|---|
+| SigLIP 2 base | [`google/siglip2-base-patch16-224`](https://huggingface.co/google/siglip2-base-patch16-224) | 375M | 282M | 224 | Apache 2.0 |
+| SigLIP 2 SO400M | [`google/siglip2-so400m-patch14-384`](https://huggingface.co/google/siglip2-so400m-patch14-384) | 1,136M | 708M | 384 | Apache 2.0 |
+| MetaCLIP 2 Worldwide-Huge | [`facebook/metaclip-2-worldwide-huge-quickgelu`](https://huggingface.co/facebook/metaclip-2-worldwide-huge-quickgelu) | 1,859M | 1,227M | 224 | CC-BY-NC 4.0 (non-commercial) |
+
+### Conditions
+
+| Condition | Training captions | Runs per model |
+|---|---|---|
+| Zero-shot | none, the model as published | 1 (no training, so no seeds) |
+| English captions (control) | original English COCO captions | 3 (seeds 0, 1, 2) |
+| COCO-Urdu captions | our Urdu captions | 3 (seeds 0, 1, 2) |
+
+Every condition is tested with the same Urdu captions. The control separates what the Urdu text adds from what
+further training on COCO images adds.
+
+### Training setup
 
 | | |
 |---|---|
-| Model | `google/siglip2-base-patch16-224`, 375M parameters |
-| Trained part | text tower only; image tower frozen, image embeddings cached |
-| Training | 2 epochs, batch 256, AdamW, lr 2e-5, weight decay 0.01, SigLIP sigmoid loss, Colab L4, about 43 min per run |
-| Training captions | 292,557 Urdu, or 292,821 English (control) |
-| Test | 5,000 validation images, Urdu captions as queries in every condition |
-| Seeds | 3 per trained condition; mean ± standard deviation |
+| Trained part | text side only; the image side is frozen and its embeddings are computed once |
+| Settings | 2 epochs, batch 256, AdamW, learning rate 2e-5, weight decay 0.01, bf16; same for all models |
+| Steps | 2,284 (Urdu), 2,288 (English) |
+| Loss | the one each family was pretrained with: sigmoid (SigLIP 2), softmax over the batch (MetaCLIP 2) |
+| Memory savings | gradient checkpointing for all; MetaCLIP 2 also trains only the token embeddings our captions use (`--used-tokens`) |
+| GPU | Colab A100 40 GB, except SO400M zero-shot and seed 0 and MetaCLIP 2 zero-shot, which ran on an L4 |
+| Time per run | on the A100, about 6 min (base), 18 min (SO400M), 18 min (MetaCLIP 2); SO400M on the L4, 75 min |
 
-**Text→image** (Recall@K, %)
+### What is measured
 
-| | R@1 | R@5 | R@10 |
-|---|---|---|---|
-| Untrained | 2.4 | 7.2 | 11.0 |
-| Trained on English captions | 4.1 ± 0.3 | 10.8 ± 0.4 | 15.4 ± 0.6 |
-| **Trained on COCO-Urdu** | 45.7 ± 0.1 | 73.1 ± 0.2 | 82.5 ± 0.2 |
+- **Text→image (t2i):** given one Urdu caption, rank all 5,000 test images. Averaged over 24,970 captions.
+- **Image→text (i2t):** given one image, rank all 24,970 Urdu captions. Averaged over 5,000 images; any of the image's
+  own captions counts as correct.
+- **Recall@K:** share of queries with a correct answer in the top K.
 
-**Image→text** (Recall@K, %)
+Image→text is higher mainly because an image has about 5 correct captions while a caption has 1 correct image. Compare
+models within a direction, not one direction with the other.
 
-| | R@1 | R@5 | R@10 |
-|---|---|---|---|
-| Untrained | 7.0 | 17.7 | 24.3 |
-| Trained on English captions | 10.3 ± 0.6 | 22.8 ± 0.7 | 30.6 ± 0.3 |
-| **Trained on COCO-Urdu** | 64.8 ± 0.5 | 87.1 ± 0.1 | 92.9 ± 0.2 |
+### Final results
 
-**What the numbers show**
+Mean ± standard deviation over 3 seeds; zero-shot is a single run.
 
-1. **Large gain.** Text→image R@10 rises from 11.0 to 82.5 (7.5×), R@1 from 2.4 to 45.7.
-2. **It comes from the Urdu captions.** The same training on the English captions gives only 4–9% of the gain,
-   depending on the measure.
-3. **It is stable.** The standard deviation over seeds is at most 0.5 points for the Urdu-trained model.
-4. **Urdu reaches the level English had.** The untrained model with English captions as queries gets text→image R@1
-   48.0 and R@10 80.8 on the same images; the Urdu-trained model with Urdu queries gets 45.7 and 82.5.
+**Text → image** (Recall@K, %)
 
-**Limits to state**
+| Model | Trained on | R@1 | R@5 | R@10 |
+|---|---|---|---|---|
+| SigLIP 2 base | Zero-shot | 2.4 | 7.2 | 11.1 |
+|  | English captions | 4.2 ± 0.3 | 11.0 ± 0.4 | 15.5 ± 0.6 |
+|  | **COCO-Urdu captions** | **45.8 ± 0.3** | **73.3 ± 0.0** | **82.6 ± 0.0** |
+| SigLIP 2 SO400M | Zero-shot | 5.8 | 14.3 | 20.2 |
+|  | English captions | 9.3 ± 0.7 | 21.2 ± 1.2 | 28.7 ± 1.6 |
+|  | **COCO-Urdu captions** | **54.0 ± 0.0** | **79.3 ± 0.1** | **87.0 ± 0.1** |
+| MetaCLIP 2 | Zero-shot | 27.7 | 51.4 | 62.1 |
+|  | English captions | 29.7 ± 0.7 | 55.3 ± 0.6 | 66.6 ± 0.9 |
+|  | **COCO-Urdu captions** | **46.3 ± 0.1** | **73.6 ± 0.2** | **83.0 ± 0.1** |
 
-- The test captions come from the same translation system as the training captions, so part of the gain may be
-  familiarity with that system's style. It does not measure Urdu written by people.
-- One model so far, so nothing yet shows that the gain carries over to other models.
-- The learning rate and number of epochs were not tuned.
-- The wrong words of Finding 4 are still in the training and test captions. A small test suggests they lower the
-  scores slightly rather than inflate them.
+**Image → text** (Recall@K, %)
 
-<details><summary>Every run</summary>
+| Model | Trained on | R@1 | R@5 | R@10 |
+|---|---|---|---|---|
+| SigLIP 2 base | Zero-shot | 7.2 | 17.8 | 24.3 |
+|  | English captions | 10.3 ± 0.4 | 22.7 ± 0.7 | 30.4 ± 0.4 |
+|  | **COCO-Urdu captions** | **65.0 ± 0.3** | **87.2 ± 0.4** | **93.0 ± 0.2** |
+| SigLIP 2 SO400M | Zero-shot | 16.3 | 32.2 | 40.8 |
+|  | English captions | 22.0 ± 0.7 | 41.7 ± 1.1 | 51.5 ± 1.1 |
+|  | **COCO-Urdu captions** | **73.9 ± 0.2** | **92.2 ± 0.2** | **96.0 ± 0.2** |
+| MetaCLIP 2 | Zero-shot | 46.0 | 72.0 | 80.9 |
+|  | English captions | 48.8 ± 1.2 | 75.5 ± 1.7 | 84.5 ± 1.0 |
+|  | **COCO-Urdu captions** | **66.8 ± 0.5** | **87.9 ± 0.4** | **93.2 ± 0.2** |
 
-| condition | seed | t2i R@1 | t2i R@5 | t2i R@10 | i2t R@1 | i2t R@5 | i2t R@10 |
+Gain over zero-shot, in percentage points:
+
+| Model | t2i R@1, English | t2i R@1, COCO-Urdu | i2t R@1, English | i2t R@1, COCO-Urdu | English gain as a share of the Urdu gain, all six measures |
+|---|---|---|---|---|---|
+| SigLIP 2 base | +1.7 | **+43.4** | +3.1 | **+57.8** | 4–9% |
+| SigLIP 2 SO400M | +3.5 | **+48.2** | +5.7 | **+57.6** | 7–19% |
+| MetaCLIP 2 | +2.0 | **+18.6** | +2.7 | **+20.7** | 11–29% |
+
+### Results for every seed
+
+**SigLIP 2 base** (`google/siglip2-base-patch16-224`)
+
+| Trained on | seed | t2i R@1 | t2i R@5 | t2i R@10 | i2t R@1 | i2t R@5 | i2t R@10 |
 |---|---|---|---|---|---|---|---|
-| Untrained | 0 | 2.40 | 7.18 | 10.99 | 7.00 | 17.70 | 24.34 |
-| Trained on English captions | 0 | 4.31 | 11.21 | 15.93 | 10.34 | 23.38 | 30.66 |
-| Trained on English captions | 1 | 4.26 | 10.92 | 15.40 | 10.88 | 22.92 | 30.94 |
-| Trained on English captions | 2 | 3.81 | 10.40 | 14.80 | 9.78 | 21.96 | 30.26 |
-| Trained on COCO-Urdu | 0 | 45.64 | 73.37 | 82.62 | 64.42 | 87.06 | 92.60 |
-| Trained on COCO-Urdu | 1 | 45.65 | 72.94 | 82.33 | 64.70 | 87.24 | 93.06 |
-| Trained on COCO-Urdu | 2 | 45.75 | 73.10 | 82.60 | 65.40 | 87.10 | 92.90 |
+| Zero-shot | – | 2.41 | 7.22 | 11.07 | 7.22 | 17.80 | 24.30 |
+| English captions | 0 | 4.45 | 11.39 | 16.17 | 10.56 | 23.30 | 30.68 |
+| English captions | 1 | 4.21 | 10.95 | 15.46 | 10.56 | 22.78 | 30.62 |
+| English captions | 2 | 3.81 | 10.56 | 14.93 | 9.88 | 21.92 | 29.92 |
+| **English captions, mean ± std** | 0–2 | **4.15 ± 0.32** | **10.97 ± 0.41** | **15.52 ± 0.62** | **10.33 ± 0.39** | **22.67 ± 0.70** | **30.41 ± 0.42** |
+| COCO-Urdu captions | 0 | 45.49 | 73.34 | 82.66 | 65.20 | 86.90 | 93.14 |
+| COCO-Urdu captions | 1 | 45.97 | 73.30 | 82.60 | 64.70 | 87.00 | 92.76 |
+| COCO-Urdu captions | 2 | 45.90 | 73.25 | 82.61 | 65.08 | 87.64 | 93.08 |
+| **COCO-Urdu captions, mean ± std** | 0–2 | **45.79 ± 0.26** | **73.30 ± 0.04** | **82.62 ± 0.03** | **64.99 ± 0.26** | **87.18 ± 0.40** | **92.99 ± 0.20** |
 
-</details>
+**SigLIP 2 SO400M** (`google/siglip2-so400m-patch14-384`)
 
-Source: `results/retrieval/*.json`, `scripts/08_retrieval.py`. The weights of these runs were not saved.
+| Trained on | seed | t2i R@1 | t2i R@5 | t2i R@10 | i2t R@1 | i2t R@5 | i2t R@10 |
+|---|---|---|---|---|---|---|---|
+| Zero-shot | – | 5.81 | 14.35 | 20.18 | 16.30 | 32.16 | 40.82 |
+| English captions | 0 | 9.91 | 22.31 | 30.02 | 22.50 | 42.72 | 52.46 |
+| English captions | 1 | 9.38 | 21.34 | 29.06 | 22.18 | 41.74 | 51.62 |
+| English captions | 2 | 8.57 | 19.84 | 26.90 | 21.24 | 40.54 | 50.32 |
+| **English captions, mean ± std** | 0–2 | **9.28 ± 0.68** | **21.16 ± 1.25** | **28.66 ± 1.60** | **21.97 ± 0.65** | **41.67 ± 1.09** | **51.47 ± 1.08** |
+| COCO-Urdu captions | 0 | 54.03 | 79.20 | 87.02 | 73.76 | 92.06 | 95.96 |
+| COCO-Urdu captions | 1 | 54.02 | 79.29 | 86.93 | 73.92 | 92.50 | 96.24 |
+| COCO-Urdu captions | 2 | 54.07 | 79.30 | 87.19 | 74.06 | 92.16 | 95.90 |
+| **COCO-Urdu captions, mean ± std** | 0–2 | **54.04 ± 0.03** | **79.26 ± 0.05** | **87.05 ± 0.13** | **73.91 ± 0.15** | **92.24 ± 0.23** | **96.03 ± 0.18** |
+
+**MetaCLIP 2** (`facebook/metaclip-2-worldwide-huge-quickgelu`)
+
+| Trained on | seed | t2i R@1 | t2i R@5 | t2i R@10 | i2t R@1 | i2t R@5 | i2t R@10 |
+|---|---|---|---|---|---|---|---|
+| Zero-shot | – | 27.70 | 51.45 | 62.09 | 46.02 | 71.98 | 80.88 |
+| English captions | 0 | 29.38 | 54.92 | 66.08 | 48.02 | 75.18 | 84.24 |
+| English captions | 1 | 30.54 | 56.01 | 67.56 | 50.14 | 77.36 | 85.58 |
+| English captions | 2 | 29.18 | 54.88 | 66.06 | 48.12 | 74.04 | 83.56 |
+| **English captions, mean ± std** | 0–2 | **29.70 ± 0.73** | **55.27 ± 0.64** | **66.56 ± 0.86** | **48.76 ± 1.20** | **75.53 ± 1.69** | **84.46 ± 1.03** |
+| COCO-Urdu captions | 0 | 46.43 | 73.82 | 83.06 | 67.36 | 88.38 | 93.42 |
+| COCO-Urdu captions | 1 | 46.26 | 73.66 | 82.94 | 66.54 | 87.62 | 92.94 |
+| COCO-Urdu captions | 2 | 46.28 | 73.42 | 83.08 | 66.36 | 87.78 | 93.22 |
+| **COCO-Urdu captions, mean ± std** | 0–2 | **46.32 ± 0.09** | **73.63 ± 0.20** | **83.03 ± 0.08** | **66.75 ± 0.53** | **87.93 ± 0.40** | **93.19 ± 0.24** |
+
+### What the numbers show
+
+1. **COCO-Urdu improves every model on every measure.** The smallest gain is 12.3 points (MetaCLIP 2, image→text R@10,
+   which starts at 80.9); the largest is 71.6 (SigLIP 2 base, text→image R@10).
+2. **The gain comes from the Urdu captions, not from more COCO training.** The English control sees the same images with
+   the same settings and gets 4–29% of the Urdu gain, depending on model and measure.
+3. **The weakest model catches up with MetaCLIP 2.** Zero-shot, SigLIP 2 base is 25.3 points behind MetaCLIP 2 on
+   text→image R@1 and 38.8 behind on image→text R@1. After training on COCO-Urdu the gaps are 0.5 and 1.8 points, and at
+   most 0.8 on the other four measures. MetaCLIP 2 stays slightly ahead on all six, with about 5 times the parameters.
+4. **SigLIP 2 SO400M ends highest,** at 54.0 text→image and 73.9 image→text R@1, although its zero-shot score is far below
+   MetaCLIP 2's. A model's zero-shot Urdu score did not predict which one would be best after training.
+5. **A model that already handles Urdu still gains.** MetaCLIP 2 improves by 18.6 (text→image) and 20.7 (image→text)
+   points at R@1.
+6. **The results are stable.** Over seeds, the standard deviation is at most 0.5 points for the Urdu-trained models and
+   1.7 for the English-trained ones, far below the gains.
+7. **Urdu gets close to the level English had.** Untrained SigLIP 2 base, queried with the English captions of the same
+   images, gets text→image R@1 48.0 and R@10 80.8. Trained on COCO-Urdu and queried in Urdu, it gets 45.8 and 82.6.
+   Measured for the base model only.
+
+### Limits to state
+
+- **The test captions are machine-translated by the same system as the training captions,** so part of the gain may be
+  familiarity with that system's style. The claim is better retrieval on COCO-Urdu, not on Urdu written by people, which
+  was not tested.
+- **One dataset.** Training and test images are both COCO; other image collections were not tested.
+- **Text side only.** The image side was not trained, so the numbers say nothing about full fine-tuning.
+- **Settings were not tuned,** and are the same for all models. Other settings could raise the scores or change the order.
+- **The models differ in size, image resolution and pretraining,** so the ranking between them does not show which of
+  these causes the differences.
+- **Zero-shot is one run** and has no standard deviation, because nothing in it is random.
+- **Known errors remain in the captions,** in training and test alike: misspellings and rare wrong words (Finding 4).
+
+### Trained model weights
+
+The model trained on COCO-Urdu with seed 0 is saved for each architecture. Seed 0 was fixed in advance, not picked by
+score. The other seeds and the English-trained models were not saved.
+
+| Model | Weights | Size | t2i R@1 | i2t R@1 | License |
+|---|---|---:|---:|---:|---|
+| SigLIP 2 base + COCO-Urdu | [siglip2-base-patch16-224-coco-urdu](https://huggingface.co/datasets/umairhassan02/coco-urdu-v2-artifacts/tree/main/data/models/siglip2-base-patch16-224-coco-urdu) | 1.5 GB | 45.49 | 65.20 | base model is Apache 2.0 |
+| SigLIP 2 SO400M + COCO-Urdu | [siglip2-so400m-patch14-384-coco-urdu](https://huggingface.co/datasets/umairhassan02/coco-urdu-v2-artifacts/tree/main/data/models/siglip2-so400m-patch14-384-coco-urdu) | 4.5 GB | 54.03 | 73.76 | base model is Apache 2.0 |
+| MetaCLIP 2 + COCO-Urdu | [metaclip-2-worldwide-huge-quickgelu-coco-urdu](https://huggingface.co/datasets/umairhassan02/coco-urdu-v2-artifacts/tree/main/data/models/metaclip-2-worldwide-huge-quickgelu-coco-urdu) | 7.4 GB | 46.43 | 67.36 | non-commercial, from its base model |
+
+These links are in the **private** artifacts repo and open only for its owner. Replace them with the public model pages
+after the release.
+
+### Reproduce
+
+- `colab/05_retrieval.ipynb` (both SigLIP 2 models) and `colab/07_retrieval_metaclip.ipynb` (MetaCLIP 2); both run
+  `scripts/02_embed_images.py`, then `scripts/08_retrieval.py`.
+- Raw results: `results/retrieval/*.json` (SigLIP 2 base) and one subfolder each for the other two models.
+- Point 7: `python scripts/08_retrieval.py --condition zero_shot --eval-col caption_en`. **It overwrites
+  `results/retrieval/zero_shot_s0.json`,** so move that file aside first.
+- `results/retrieval_before_cleanup/` holds the first SigLIP 2 base runs, from before the word fix. Do not report them.

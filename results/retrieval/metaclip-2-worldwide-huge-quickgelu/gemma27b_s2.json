@@ -1,0 +1,14 @@
+{
+ "model": "facebook/metaclip-2-worldwide-huge-quickgelu",
+ "condition": "gemma27b",
+ "train_col": "ur_gemma27b",
+ "n_train": 292318,
+ "eval_col": "ur_gemma27b",
+ "seed": 2,
+ "t2i_R@1": 0.46283540248297955,
+ "t2i_R@5": 0.7342410893071686,
+ "t2i_R@10": 0.8308370044052863,
+ "i2t_R@1": 0.6636,
+ "i2t_R@5": 0.8778,
+ "i2t_R@10": 0.9322
+}

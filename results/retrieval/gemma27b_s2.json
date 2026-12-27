@@ -1,0 +1,14 @@
+{
+ "model": "google/siglip2-base-patch16-224",
+ "condition": "gemma27b",
+ "train_col": "ur_gemma27b",
+ "n_train": 292318,
+ "eval_col": "ur_gemma27b",
+ "seed": 2,
+ "t2i_R@1": 0.4589507408890669,
+ "t2i_R@5": 0.7325190228273929,
+ "t2i_R@10": 0.8260712855426512,
+ "i2t_R@1": 0.6508,
+ "i2t_R@5": 0.8764,
+ "i2t_R@10": 0.9308
+}
