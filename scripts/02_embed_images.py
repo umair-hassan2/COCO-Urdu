@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import torch
 from datasets import load_dataset
 from PIL import Image
 from tqdm import tqdm
@@ -28,6 +29,8 @@ def main():
     out = DATA / "embeddings" / args.model.split("/")[-1]
     out.mkdir(parents=True, exist_ok=True)
     enc = SigLIP2(args.model)
+    if enc.device == "tpu":
+        torch.set_float32_matmul_precision("high")  # the TPU default rounds float32 inputs to bfloat16
     ids, embs, splits = [], [], []
     for split in ["train", "validation"]:
         ds = load_dataset(DS_IMAGES_V1, split=split, streaming=True)

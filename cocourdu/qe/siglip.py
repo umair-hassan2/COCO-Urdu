@@ -11,14 +11,30 @@ SIGLIP2_SO400M = "google/siglip2-so400m-patch14-384"
 METACLIP2_HUGE = "facebook/metaclip-2-worldwide-huge-quickgelu"  # loads through the same class; CC-BY-NC
 
 
+def pick_device() -> str:
+    import torch
+    if torch.cuda.is_available():
+        return "cuda"
+    if hasattr(torch, "tpu"):  # added to torch by the torch_tpu package, which only TPU machines have
+        return "tpu"
+    return "mps" if torch.backends.mps.is_available() else "cpu"
+
+
+def compile_on_tpu(fn, device: str):
+    """TPUs are slow when they run one operation at a time, so the model is compiled there. No change elsewhere."""
+    import torch
+    return torch.compile(fn, backend="tpu") if device == "tpu" else fn
+
+
 class SigLIP2:
     def __init__(self, model_id: str = SIGLIP2_BASE, device: str | None = None):
         import torch
         from transformers import AutoModel, AutoProcessor
-        self.device = device or ("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+        self.device = device or pick_device()
         self.model = AutoModel.from_pretrained(model_id).to(self.device).eval()
         self.proc = AutoProcessor.from_pretrained(model_id)
         self.model_id = model_id
+        self.image_features = compile_on_tpu(self.model.get_image_features, self.device)
 
     def embed_images(self, images, batch_size: int = 64) -> np.ndarray:
         import torch
@@ -26,7 +42,7 @@ class SigLIP2:
         for i in range(0, len(images), batch_size):
             px = self.proc(images=images[i:i + batch_size], return_tensors="pt")["pixel_values"].to(self.device)
             with torch.no_grad():
-                f = self.model.get_image_features(pixel_values=px)
+                f = self.image_features(pixel_values=px)
             out.append(torch.nn.functional.normalize(f, dim=-1).float().cpu().numpy())
         return np.concatenate(out)
 

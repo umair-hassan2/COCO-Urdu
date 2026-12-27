@@ -11,6 +11,7 @@ condition trains on, so part of its gain is familiarity with that translator's s
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +20,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cocourdu import DATA, RESULTS
 from cocourdu.data import load_translations_wide
-from cocourdu.qe.siglip import SIGLIP2_BASE, SigLIP2
+from cocourdu.qe.siglip import SIGLIP2_BASE, SigLIP2, compile_on_tpu
 
 
 def recall_at_k(sim: np.ndarray, gt_img_idx: np.ndarray, ks=(1, 5, 10)) -> dict:
@@ -62,10 +63,12 @@ def main():
     sigmoid = hasattr(model, "logit_bias")
     model.vision_model.to("cpu")  # images are cached; leaves GPU memory for the text tower
 
+    text_features = compile_on_tpu(model.get_text_features, dev)
+
     def encode(texts):
         tok = proc(text=texts, padding="max_length", max_length=max_len, truncation=True, return_tensors="pt").to(dev)
         with torch.autocast(torch.device(dev).type, dtype=torch.bfloat16, enabled=args.amp):
-            t = model.get_text_features(**tok)
+            t = text_features(**tok)
         return torch.nn.functional.normalize(t.float(), dim=-1)
 
     train = caps[caps.split == "train"]
@@ -77,10 +80,11 @@ def main():
             p.requires_grad = False
         opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=0.01)
         texts = train[args.train_col].tolist(); tidx = torch.tensor([pos[int(i)] for i in train.image_id])
-        model.train()
+        model.train(); step_s = []
         for ep in range(args.epochs):
             perm = torch.randperm(len(texts)); tot = 0.0
             for b in range(0, len(texts), args.batch_size):
+                t0 = time.perf_counter()
                 sel = perm[b:b + args.batch_size]
                 t = encode([texts[i] for i in sel])
                 im = img_emb[tidx[sel]].to(dev)
@@ -91,11 +95,11 @@ def main():
                 else:
                     target = torch.arange(len(sel), device=dev)
                     loss = (torch.nn.functional.cross_entropy(logits, target) + torch.nn.functional.cross_entropy(logits.T, target)) / 2
-                opt.zero_grad(); loss.backward(); opt.step(); tot += loss.item()
+                opt.zero_grad(); loss.backward(); opt.step(); tot += loss.item()  # .item() waits for the device
+                step_s.append(time.perf_counter() - t0)
             print(f"epoch {ep + 1} loss {tot / max(1, len(texts) // args.batch_size):.4f}")
+        print(f"median step {np.median(step_s):.2f} s, first step {step_s[0]:.1f} s, {len(step_s)} steps")
     model.eval()
-    if args.save_model:
-        model.save_pretrained(args.save_model); proc.save_pretrained(args.save_model)
 
     val = caps[(caps.split == "validation")].dropna(subset=[args.eval_col])
     val_img_pos = sorted({pos[int(i)] for i in val.image_id}); remap = {p: k for k, p in enumerate(val_img_pos)}
@@ -105,6 +109,8 @@ def main():
         for b in range(0, len(val), 512):
             txt.append(encode(val[args.eval_col].iloc[b:b + 512].tolist()).cpu())
         sim = (torch.cat(txt) @ img_emb[val_img_pos].T).numpy()
+    if args.save_model:  # from the CPU: a TPU tensor has no memory address, which saving needs to find shared weights
+        model.to("cpu").save_pretrained(args.save_model); proc.save_pretrained(args.save_model)
     res = {"model": args.model, "condition": args.condition, "train_col": args.train_col, "n_train": int(len(train)) if args.train_col else 0, "eval_col": args.eval_col, "seed": args.seed, **recall_at_k(sim, gt)}
     out = RESULTS / "retrieval"  # the main model's results sit at the top level; every other model gets a folder
     if args.model != SIGLIP2_BASE:
