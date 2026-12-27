@@ -15,6 +15,7 @@ mentions v1, so anything whose subject is v1 is internal regardless of how solid
 | Results — quality estimation | **PAPER** | quality estimation: whole dataset and study sample |
 | Results — human study | **PAPER** | human evaluation; provisional until the re-rating |
 | Benchmarking results — Urdu retrieval | **PAPER** | downstream evaluation; final, three models |
+| Figures, with captions and explanations | **PAPER** | `docs/FIGURES.md` |
 | Finding 3 — v1 Table 2 inflation | **INTERNAL** | subject is v1; it is why v2 never refines references |
 
 ---
@@ -789,6 +790,11 @@ Gain over zero-shot, in percentage points:
    images, gets text→image R@1 48.0 and R@10 80.8. Trained on COCO-Urdu and queried in Urdu, it gets 45.8 and 82.6.
    Measured for the base model only.
 
+8. **The other results become relevant too.** Leaving out the correct image, 87% of the images in the top 4 share an object
+   category (other than "person") with it after training, against 35% before and 9% for random images. When the trained model
+   misses the correct image, 86% are still related. SigLIP 2 base, seed 0; `scripts/21_related_results.py`,
+   `results/related_results.json`.
+
 ### Limits to state
 
 - **The test captions are machine-translated by the same system as the training captions,** so part of the gain may be
@@ -818,7 +824,8 @@ after the release.
 
 ### Reproduce
 
-- `colab/05_retrieval.ipynb` (both SigLIP 2 models) and `colab/07_retrieval_metaclip.ipynb` (MetaCLIP 2); both run
+- `colab/05_retrieval.ipynb` (all three models, on an A100, saved with its output) or
+  `colab/07_retrieval_metaclip.ipynb` (MetaCLIP 2 alone); both run
   `scripts/02_embed_images.py`, then `scripts/08_retrieval.py`.
 - Raw results: `results/retrieval/*.json` (SigLIP 2 base) and one subfolder each for the other two models.
 - Point 7: `python scripts/08_retrieval.py --condition zero_shot --eval-col caption_en`. **It overwrites

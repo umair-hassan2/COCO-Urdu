@@ -39,7 +39,7 @@ qe = [
   # 4.50+ dropped PreTrainedModel from the package root, which torchmetrics imports eagerly
   "transformers<4.50",
 ]
-analysis = ["matplotlib>=3.9", "seaborn>=0.13", "statsmodels>=0.14"]
+analysis = ["matplotlib>=3.9", "seaborn>=0.13", "statsmodels>=0.14", "typst>=0.15"]
 
 [tool.uv]
 package = true

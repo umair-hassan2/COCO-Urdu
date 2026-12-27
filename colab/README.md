@@ -23,7 +23,7 @@ Mac and Colab steps **interleave** — they are not two separate phases. Run top
 | 7 | Mac | rating tool → `07_analyze_ratings.py` | → `results/ratings.sqlite`, `results/human_study/` |
 | 8 | **Colab NB02** (L4) | `11_comet_full.py --systems gemma27b` | **run this before step 5** — it stratifies the study sample → `data/qe_full/comet_kiwi.parquet`; `sync.py pull data/qe_full` on the Mac |
 | 9 | **Colab NB05** (A100) | `08_retrieval.py` — `zero_shot`, then `gemma27b` and `english` × 3 seeds | needs step 2 embeddings: `sync.py push data/embeddings/siglip2-base-patch16-224` first; `sync.py pull results/retrieval` after |
-| 12 | Mac | `12_figures.py` | after 07 and 08 |
+| 12 | Mac | `12_figures.py`, `21_related_results.py` | after 08 and the rating tool; explained in `docs/FIGURES.md` |
 
 ## Moving files between the Mac and Colab
 

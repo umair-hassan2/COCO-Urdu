@@ -1,0 +1,18 @@
+{
+ "model": "google/siglip2-base-patch16-224",
+ "top": 4,
+ "captions": 24640,
+ "random": 0.08733670435385779,
+ "before": {
+  "t2i_R@1": 0.02394873848618342,
+  "related": 0.3462735800432945,
+  "captions_missed": 23090,
+  "related_when_missed": 0.3294174967518406
+ },
+ "after": {
+  "t2i_R@1": 0.45462555066079297,
+  "related": 0.8654957813691486,
+  "captions_missed": 7386,
+  "related_when_missed": 0.8634240454914703
+ }
+}

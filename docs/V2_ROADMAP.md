@@ -17,4 +17,4 @@
 Paper sections map: §3 corpus ← 00/03/04 · §4 human study ← 05/07 · §4.3 QE meta-eval ← 06/07 · §5 experiments ← 08.
 `09_qe_select.py` is retained in the tree but is **not part of the v2 pipeline** — it selects across
 systems, and the paper reports gemma27b only.
-| Figures | `12_figures.py` | Mac | `results/figures/F1..F5` |
+| Figures | `12_figures.py` | Mac | `results/figures/`, explained in `docs/FIGURES.md` |
