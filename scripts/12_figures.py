@@ -2,6 +2,7 @@
 
 caption_quality   COMET-Kiwi over the whole dataset, beside the human scores of the 300 study captions
 dataset_overview  Urdu caption lengths, and the most common COCO object categories (downloads COCO's 253 MB annotations once)
+subset_balance    share of images with each COCO category: all of train2017 beside our stratified half (same download)
 dataset_examples  six selected photos with their English and Urdu captions, and a photo credits file
 pipeline          how the dataset is built and evaluated, with the count at each step
 search_before_after  top images for three Urdu queries, SigLIP 2 base before and after training; needs the trained model:
@@ -27,7 +28,7 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cocourdu import DATA, RESULTS, ROOT
 from cocourdu.data import load_image_meta, load_translations_wide, translation_path
-from cocourdu.figstyle import BLUE, FONTS, FULL, INK, MUTED, ORANGE, plt, save
+from cocourdu.figstyle import AXIS, BLUE, FONTS, FULL, INK, MUTED, ORANGE, plt, save
 
 BANDS = [(0, 60, "below 60"), (60, 70, "60–69"), (70, 80, "70–79"), (80, 90, "80–89"), (90, 101, "90–100")]
 # Chosen by hand among captions with COMET-Kiwi >= 0.845 and photos under CC BY or CC BY-SA. Photographers were looked
@@ -89,8 +90,7 @@ def caption_quality(args):
     save(fig, "caption_quality")
 
 
-def category_counts(released: set[int], path: Path) -> pd.Series:
-    """Images that contain at least one object of each COCO category."""
+def get_annotations(path: Path):
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         with requests.get("https://s3.amazonaws.com/images.cocodataset.org/annotations/" + path.name, stream=True, timeout=60) as r:
@@ -99,6 +99,11 @@ def category_counts(released: set[int], path: Path) -> pd.Series:
             with part.open("wb") as f:
                 shutil.copyfileobj(r.raw, f)
         part.rename(path)
+
+
+def category_counts(released: set[int], path: Path) -> pd.Series:
+    """Images that contain at least one object of each COCO category."""
+    get_annotations(path)
     pairs, images = set(), set()
     with zipfile.ZipFile(path) as z:
         for split in ("train2017", "val2017"):
@@ -135,6 +140,46 @@ def dataset_overview(args):
     b.set_title("(b) Most common objects", pad=8)
     fig.subplots_adjust(left=0.07, right=0.997)
     save(fig, "dataset_overview")
+
+
+def subset_balance(args):
+    """Counts images, not objects, because the subset was stratified on which categories an image contains."""
+    get_annotations(args.coco_annotations)
+    with zipfile.ZipFile(args.coco_annotations) as z:
+        d = json.loads(z.read("annotations/instances_train2017.json"))
+    names = {c["id"]: c["name"] for c in d["categories"]}
+    pairs = pd.DataFrame({(a["image_id"], names[a["category_id"]]) for a in d["annotations"]}, columns=["image_id", "category"])
+    meta = load_image_meta()
+    subset = set(meta.image_id[meta.split == "train"])
+    assert subset <= set(pairs.image_id), "some subset images have no labelled object"
+    half = pairs[pairs.image_id.isin(subset)]
+    n_full, n_half = pairs.image_id.nunique(), len(subset)
+    full = pairs.category.value_counts()
+    kept = half.category.value_counts().reindex(full.index) / full
+    share = pd.DataFrame({"full": 100 * full / n_full, "half": 100 * full * kept / n_half})
+    gap = (share.half - share.full).abs().max()
+    print(f"{n_half:,} of {n_full:,} images ({n_half / n_full:.2%}); {len(share)} categories, each keeps {kept.min():.1%}-{kept.max():.1%} "
+          f"of its images; largest gap in share {gap:.3f} points")
+    fig, (a, b) = plt.subplots(1, 2, figsize=(FULL, 2.6), gridspec_kw={"wspace": 0.25, "width_ratios": [1.15, 1]})
+
+    top = share.head(12)[::-1]; y = np.arange(len(top))
+    a.barh(y + 0.2, top.full, 0.36, color=AXIS, label=f"All training images ({n_full:,})")
+    a.barh(y - 0.2, top.half, 0.36, color=BLUE, label=f"Our subset ({n_half:,})")
+    a.set_yticks(y, top.index); a.tick_params(axis="y", labelcolor=INK, pad=2); a.margins(y=0.01)
+    a.grid(False); a.grid(True, axis="x"); a.set(xlabel="Images containing the category (%)", xlim=(0, 60))
+    a.legend(loc="lower right", handlelength=0.9, handleheight=0.9, borderaxespad=0.2)
+    a.set_title("(a) Twelve most common categories", pad=8)
+
+    lim = (0.1, 100)
+    b.plot(lim, lim, color=MUTED, lw=0.8, ls=(0, (3, 2)), zorder=1)
+    b.scatter(share.full, share.half, s=16, color=BLUE, edgecolor="white", linewidth=0.5, zorder=2)
+    ticks = [0.1, 1, 10, 100]
+    b.set(xscale="log", yscale="log", xlim=lim, ylim=lim, xlabel="All training images (%)", ylabel="Our subset (%)")
+    b.set_xticks(ticks, [f"{t:g}" for t in ticks]); b.set_yticks(ticks, [f"{t:g}" for t in ticks]); b.minorticks_off(); b.grid(True, axis="both")
+    b.text(0.14, 48, "dashed line: equal share", color=MUTED, va="center", bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.5})
+    b.set_title(f"(b) All {len(share)} categories", pad=8)
+    fig.subplots_adjust(left=0.12, right=0.997)
+    save(fig, "subset_balance")
 
 
 def photo(coco_url: str, to: Path):
@@ -243,7 +288,7 @@ def search_before_after(args):
     (RESULTS / "figures" / "search_before_after_credits.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-FIGURES = {"dataset_overview": dataset_overview, "caption_quality": caption_quality, "dataset_examples": dataset_examples, "pipeline": pipeline,
+FIGURES = {"dataset_overview": dataset_overview, "subset_balance": subset_balance, "caption_quality": caption_quality, "dataset_examples": dataset_examples, "pipeline": pipeline,
            "search_before_after": search_before_after}
 
 if __name__ == "__main__":

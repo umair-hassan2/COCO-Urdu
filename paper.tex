@@ -202,17 +202,8 @@ The selected subset comprises 58,549 training images, with all associated captio
 
 \begin{figure}[!htbp]
 \centering
-\begin{subfigure}[t]{0.49\linewidth}
-\centering
-\paperfigure{class-distribution-original.png}{\linewidth}{0.55\linewidth}
-\caption{Full training distribution.}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.49\linewidth}
-\centering
-\paperfigure{class-distribution-subset.png}{\linewidth}{0.55\linewidth}
-\caption{Stratified 50\% subset.}
-\end{subfigure}
-\caption{Comparison of the original and stratified MS COCO training image category distributions.}\label{fig:stratification}
+\paperfigure{subset_balance.pdf}{\linewidth}{0.430\linewidth}
+\caption{Category balance of the stratified training subset. (a) Share of images containing each of the twelve most common categories, in all 117,266 eligible MS COCO training images and in our 58,549-image subset. (b) The same shares for all 80 categories, on logarithmic axes. No category's share differs by more than 0.08 percentage points.}\label{fig:stratification}
 \end{figure}
 
 \subsection{Caption Translation}
