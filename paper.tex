@@ -158,7 +158,7 @@ Early efforts to extend image captioning beyond English primarily built upon exi
 
 Subsequent work has pursued broader linguistic coverage through alternative data acquisition strategies. WIT \citep{srinivasan2021wit} extracts 37.6 million image–text examples across 108 languages from Wikipedia, while Crossmodal-3600 \citep{thapliyal2022crossmodal} prioritizes multilingual evaluation through human-authored captions for 3,600 geographically diverse images across 36 languages. Machine translation offers another way to extend linguistic coverage at scale. NLLB-CLIP \citep{visheratin2023nllbclip} extends this approach to large-scale multilingual image–text retrieval by translating LAION-COCO captions into 201 languages and constructing multilingual retrieval benchmarks.
 
-COCO-Urdu follows the translation-based approach but focuses on a single under-resourced language. By retaining the original human-authored English descriptions alongside their Urdu translations, it provides parallel supervision over the same visual content, enabling controlled comparisons between English and Urdu adaptation: language-specific error analysis and human evaluation of translation quality further support this.
+COCO-Urdu follows the translation-based approach but focuses on a single under-resourced language. By retaining the original human-authored English descriptions alongside their Urdu translations, it provides parallel supervision over the same visual content, enabling controlled comparisons between English and Urdu adaptation. Language-specific error analysis and human evaluation of translation quality complement these comparisons.
 
 \subsection{Urdu Vision–Language Resources}
 
@@ -488,7 +488,7 @@ Our retrieval experiments assess language-specific adaptation within the visual 
 
 \section*{Ethical Considerations}
 
-COCO-Urdu is derived from publicly available MS COCO annotations. The dataset distributes the original English captions, their Urdu translations, and references to the corresponding images, rather than redistributing the images themselves. The caption annotations are released under the Creative Commons Attribution 4.0 International license, while the original images remain subject to their respective licenses \citep{cococonsortiumterms}.
+COCO-Urdu is derived from publicly available MS COCO annotations. The dataset distributes the original English captions, their Urdu translations, and references to the corresponding images, rather than redistributing the images themselves. The caption annotations are released under the Creative Commons Attribution 4.0 International license, while the original images remain subject to their respective licenses \citep{cococonsortiumterms}. The adapted MetaCLIP 2 weights inherit the non-commercial CC BY-NC 4.0 license of the original model.
 
 Machine translation may preserve biases present in the original English annotations or introduce additional biases through linguistic choices. This is particularly relevant to Urdu, where grammatical gender can require distinctions that are not explicitly expressed in English. Furthermore, removing translation refusals may disproportionately affect captions containing sensitive content or unconventional language.
 
@@ -721,7 +721,7 @@ Tamil               & 2     & 6 \\
 Hebrew              & 2     & 4 \\
 Telugu              & 1     & 2 \\
 Thai                & 1     & 3 \\
-Gurmukhi            & 1     & 2 \\
+Gurmukhi            & 1     & 1 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -765,6 +765,7 @@ Stuffed toy / doll / teddy bear & Pit
       \ur{ٹیڈی بیئر} & 278 \\
 \bottomrule
 \end{tabularx}
+\par\medskip \textit{Counts differ slightly from Table~\ref{tab:lexical} because they follow the expanded correction rules.}
 \end{table}
 
 The complete set of lexical correction groups is available in the \href{https://github.com/umair-hassan2/COCO-Urdu/blob/v2/results/wrong_words_fixed.md}{accompanying repository}.
