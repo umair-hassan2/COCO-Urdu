@@ -137,7 +137,7 @@ The paper describing COCO-Urdu is not published yet. Until then:
 
 ```bibtex
 @misc{hassan2026cocourdu,
-  title  = {{COCO-Urdu}: A Large-Scale Image--Text Dataset for {Urdu} Vision--Language Learning},
+  title  = {COCO-Urdu},
   author = {Hassan, Umair},
   year   = {2026},
   url    = {https://huggingface.co/datasets/umairhassan02/coco-urdu}
@@ -155,4 +155,4 @@ Please also cite MS-COCO:
 }
 ```
 
-Code: [github.com/umair-hassan2/COCO-Urdu, branch `v2`](https://github.com/umair-hassan2/COCO-Urdu/tree/v2)
+Code: [github.com/umair-hassan2/COCO-Urdu](https://github.com/umair-hassan2/COCO-Urdu)

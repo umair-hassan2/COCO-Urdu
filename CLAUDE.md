@@ -7,7 +7,7 @@
 - Report findings inline in the reply; no separate review artifacts unless I ask.
 
 ## Repo facts worth not re-deriving
-- Branch `v2` is the active line of work; `master` holds the v1 paper code.
+- `master` is the active line of work; the old `v2` branch was merged into it. The v1 code is in `notebooks/legacy/`.
 - Input datasets are hardcoded in `cocourdu/data.py` (`umairhassan02/...`) and are **read-only**.
   `--hf-repo` on `scripts/03_translate_gemma_vllm.py` is a **separate private write target** for
   resumable chunk checkpoints — never point it at a published dataset.

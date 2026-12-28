@@ -56,7 +56,7 @@ be lower.
 ## Code
 
 ```bash
-git clone -b v2 https://github.com/umair-hassan2/COCO-Urdu.git
+git clone https://github.com/umair-hassan2/COCO-Urdu.git
 cd COCO-Urdu
 uv sync --extra ml --extra rating --extra analysis
 ```
@@ -92,13 +92,13 @@ Each script explains its inputs and options at the top. The GPU steps ran on Goo
 
 ## Citation
 
-Until the paper is published, please cite the dataset:
+Please consider citing this work if you find it helpful:
 
 ```bibtex
-@misc{hassan2026cocourdu,
-  title  = {{COCO-Urdu}: A Large-Scale Image--Text Dataset for {Urdu} Vision--Language Learning},
-  author = {Hassan, Umair},
-  year   = {2026},
-  url    = {https://huggingface.co/datasets/umairhassan02/coco-urdu}
+@inproceedings{Hassan2025COCOUrduAL,
+  title={COCO-Urdu: A Large-Scale Urdu Image-Caption Dataset with Multimodal Quality Estimation},
+  author={Umair Hassan},
+  year={2025},
+  url={https://api.semanticscholar.org/CorpusID:281252320}
 }
 ```

@@ -4,7 +4,7 @@ Every job is resumable. Pick **A100** only for the 27B translation; everything e
 
 Notebooks live beside this file: `01_translate_gemma.ipynb`, `02_comet_full.ipynb`,
 `03_xcomet_study.ipynb`, `05_retrieval.ipynb`. Open them in Colab with
-**File → Open notebook → GitHub → `umair-hassan2/COCO-Urdu`, branch `v2`**. Each notebook clones
+**File → Open notebook → GitHub → `umair-hassan2/COCO-Urdu`**. Each notebook clones
 the repo and runs `git pull`, so edit locally, push, and re-run the setup cell to pick up changes.
 
 ## Order of operations
@@ -52,7 +52,7 @@ Store it once in **Colab Secrets** (sidebar key icon) and enable it per notebook
 picks it up automatically, including inside the `!python` subprocesses. All four jobs need **WRITE** scope: job 1 creates the chunk repo, and every job pushes its outputs
 to the artifacts repo with `scripts/sync.py`.
 ```python
-!git clone https://github.com/umair-hassan2/COCO-Urdu.git -b v2 && cd COCO-Urdu
+!git clone https://github.com/umair-hassan2/COCO-Urdu.git && cd COCO-Urdu
 %cd /content/COCO-Urdu
 !pip install -q -e . && pip install -q vllm        # job 1 (translation)
 # !pip install -q -e ".[qe]"                      # jobs 2 and 3 (COMET-Kiwi, xCOMET) — the base
