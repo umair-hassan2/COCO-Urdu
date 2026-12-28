@@ -95,10 +95,10 @@ Each script explains its inputs and options at the top. The GPU steps ran on Goo
 Please consider citing this work if you find it helpful:
 
 ```bibtex
-@inproceedings{Hassan2025COCOUrduAL,
-  title={COCO-Urdu: A Large-Scale Urdu Image-Caption Dataset with Multimodal Quality Estimation},
-  author={Umair Hassan},
-  year={2025},
-  url={https://api.semanticscholar.org/CorpusID:281252320}
+@misc{hassan2026cocourdu,
+  title  = {COCO-Urdu},
+  author = {Hassan, Umair},
+  year   = {2026},
+  url    = {https://huggingface.co/datasets/umairhassan02/coco-urdu}
 }
 ```
