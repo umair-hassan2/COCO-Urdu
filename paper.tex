@@ -1,0 +1,804 @@
+\documentclass[11pt,letterpaper]{article}
+
+% Preprint layout. Select XeLaTeX in Overleaf.
+\usepackage[letterpaper,margin=0.85in,top=0.85in,bottom=0.85in]{geometry}
+\usepackage{fontspec}
+\IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{%
+  \IfFontExistsTF{Liberation Serif}{\setmainfont{Liberation Serif}}{\setmainfont{Latin Modern Roman}}}
+% Use installed fonts; optional project-local fonts remain supported.
+\IfFileExists{assets/fonts/NotoNastaliqUrdu.ttf}
+  {\newfontfamily\urdufont{NotoNastaliqUrdu.ttf}[Path=assets/fonts/,Script=Arabic,Scale=0.85]}
+  {\IfFileExists{NotoNastaliqUrdu.ttf}
+    {\newfontfamily\urdufont{NotoNastaliqUrdu.ttf}[Path=./,Script=Arabic,Scale=0.85]}
+    {\IfFontExistsTF{Noto Nastaliq Urdu}
+      {\newfontfamily\urdufont{Noto Nastaliq Urdu}[Script=Arabic,Scale=0.85]}
+      {\newfontfamily\urdufont{Amiri}[Script=Arabic]}}}
+\IfFontExistsTF{HaranoAjiGothic-Regular.otf}
+  {\newfontfamily\japanesefont{HaranoAjiGothic-Regular.otf}[Scale=0.85]}
+  {\newfontfamily\japanesefont{Noto Sans CJK JP}[Scale=0.85]}
+\IfFontExistsTF{Shobhika-Regular.otf}
+  {\newfontfamily\hindifont{Shobhika-Regular.otf}[Script=Devanagari]}
+  {\newfontfamily\hindifont{Noto Sans Devanagari}[Script=Devanagari]}
+\TeXXeTstate=1
+\newcommand{\ur}[1]{{\beginR\urdufont #1\endR}}
+\newcommand{\ja}[1]{{\beginL\japanesefont #1\endL}}
+\newcommand{\hi}[1]{{\hindifont #1}}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{booktabs,array,tabularx}
+\usepackage{caption,subcaption}
+\usepackage{placeins}
+\usepackage[authoryear,round]{natbib}
+\usepackage{xurl}
+\usepackage{xcolor}
+\usepackage{titling}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black,
+  pdftitle={COCO-Urdu: A Large-Scale Image–Text Dataset for Urdu Vision–Language Learning},pdfauthor={Umair Hassan}}
+\setlength{\droptitle}{-1.2em}
+\pretitle{\begin{center}\LARGE\bfseries}
+\posttitle{\par\end{center}\vskip 0.35em}
+\preauthor{\begin{center}\large}
+\postauthor{\par\end{center}}
+\predate{}\postdate{}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\setlength{\textfloatsep}{14pt plus 3pt minus 3pt}
+\setlength{\intextsep}{12pt plus 3pt minus 3pt}
+\setlength{\floatsep}{12pt plus 3pt minus 3pt}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.75}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.72}
+\setcounter{topnumber}{3}\setcounter{bottomnumber}{2}\setcounter{totalnumber}{4}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt,justification=raggedright,singlelinecheck=false}
+\captionsetup[table]{position=above}
+\renewcommand{\arraystretch}{1.13}
+\setlength{\tabcolsep}{6pt}
+\setlength{\emergencystretch}{2em}
+\widowpenalty=10000
+\clubpenalty=10000
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+% Figures are automatically loaded once the original files are copied into figures/.
+% The second argument is the intended width; the third is the reserved height.
+\newcommand{\paperfigure}[3]{%
+  \IfFileExists{figures/#1}{\includegraphics[width=#2]{figures/#1}}{%
+    \PackageWarningNoLine{COCO-Urdu}{Missing figure figures/#1}%
+    \begingroup\setlength{\fboxsep}{0pt}\fcolorbox{black!30}{black!2}{%
+      \begin{minipage}[c][#3][c]{\dimexpr#2-2\fboxrule\relax}
+        \centering\small\sffamily Original figure pending\\[3pt]\texttt{\detokenize{#1}}
+      \end{minipage}}\endgroup}}
+% An explicit draft placeholder prevents an unresolved Appendix reference.
+
+\title{COCO-Urdu: A Large-Scale Image–Text Dataset for Urdu Vision–Language Learning}
+
+\author{Umair Hassan \\
+  Independent Researcher \\
+  \texttt{umairpu24@gmail.com}
+}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+
+% ==================================================
+% Abstract
+% ==================================================
+
+\begin{abstract}
+Multilingual vision–language models exhibit substantial disparities in retrieval performance across languages, particularly those with limited image–text supervision. We introduce COCO-Urdu, a large-scale dataset comprising 317,288 Urdu captions associated with 63,547 MS COCO images, accompanied by their original English descriptions. We constructed the dataset through few-shot translation using Gemma 3 27B and targeted linguistic corrections. We assess caption quality through reference-free quality estimation and human evaluation, obtaining mean adequacy and fluency scores of 88.3 and 84.6 out of 100, respectively, before the final lexical corrections. Our analysis reveals recurring cross-script substitutions, translation refusals, and lexical mistranslations, with 63\% of captions containing initially identified lexical errors receiving COMET-Kiwi scores of at least 0.7. To investigate the effectiveness of Urdu-specific supervision, we adapt three pretrained vision–language models through text-encoder fine-tuning. Across all three models, adaptation with COCO-Urdu improves text-to-image Recall@1 by 18.6–48.2 percentage points, compared with gains of 1.7–3.5 points using the original English captions. Furthermore, the proportion of categorically related alternative images among the top-four retrieval results increases from 34.6\% to 86.5\% for SigLIP 2 Base. We publicly release the dataset, adapted model weights, and accompanying code to facilitate further research in Urdu vision–language learning.
+
+\end{abstract}
+
+
+% ==================================================
+% 1. Introduction
+% ==================================================
+
+\section{Introduction}
+
+Multilingual vision–language models aim to learn visual and textual representations that are shared across languages. However, multilingual pretraining alone does not ensure comparable performance across languages, particularly those with limited representation in existing image–text corpora. For Urdu, previous efforts have primarily focused on constructing translated captioning datasets and developing image caption generation methods \citep{ilahi2020urduflickr8k,afzal2023urdu,muzaffar2025ucid}. The extent to which Urdu-specific supervision can improve the alignment capabilities of pretrained vision–language models remains relatively underexplored.
+
+Machine translation offers a practical way to build multilingual image--text corpora by leveraging existing human-authored annotations. Recent advances in large language models have expanded the possibilities for such data construction, particularly for languages where manual annotation at scale remains costly \citep{robinson2023chatgpt,zhu2024multilingual}. However, translation errors in image captions carry implications beyond linguistic quality: an otherwise fluent sentence may describe an entirely different object or action following an incorrect lexical substitution. Consequently, building translated image–text datasets requires attention to both the fidelity of the translated captions and their effectiveness as visual–linguistic supervision.
+
+In this work, we introduce \textbf{COCO-Urdu}, a large-scale image–text dataset comprising 317,288 Urdu captions associated with 63,547 images from MS COCO \citep{lin2014microsoft}. The captions are generated using Gemma 3 27B through few-shot translation and subsequently subjected to targeted linguistic corrections. Each Urdu caption is accompanied by its original English counterpart, providing parallel annotations over the same visual content.
+
+We undertake a detailed assessment of the corpus through reference-free quality estimation, human evaluation, and analysis of systematic translation errors. Our analysis reveals recurring cross-script substitutions, translation refusals, and lexical mistranslations that are frequently concentrated around specific source words. Notably, 63\% of captions containing initially identified recurring lexical errors receive COMET-Kiwi scores of at least 0.7, illustrating the difficulty of identifying such errors through aggregate translation quality estimates alone.
+
+To evaluate COCO-Urdu's effectiveness for visual–linguistic alignment, we run bidirectional image–text retrieval experiments across three pretrained vision–language models: SigLIP 2 Base, SigLIP 2 SO400M, and MetaCLIP 2 Worldwide-Huge. Adaptation with COCO-Urdu yields improvements of 18.6–48.2 percentage points in text-to-image Recall@1 across the three models, substantially exceeding the gains obtained through adaptation with the original English captions. Further analysis demonstrates that these improvements extend beyond exact image–caption retrieval to the object-category relevance of alternative retrieved images.
+
+The principal contributions of this work are threefold:
+
+\begin{itemize}
+  \item A large-scale Urdu image–text dataset with parallel English annotations, covering all 80 MS COCO object categories and providing dedicated training and evaluation splits.
+  \item A comprehensive assessment of LLM-generated Urdu captions, combining automatic and human evaluation with an empirical characterization of recurring translation errors.
+  \item A controlled investigation of Urdu-specific adaptation across three pretrained vision–language models, demonstrating substantial and consistent improvements in bidirectional image–text retrieval.
+\end{itemize}
+
+We publicly release the dataset, accompanying code, and adapted model weights to support further research in Urdu vision–language learning.
+
+
+% ==================================================
+% 2. Related Work
+% ==================================================
+
+\section{Related Work}
+
+\subsection{Multilingual Image–Text Datasets}
+
+Early efforts to extend image captioning beyond English primarily built upon existing annotated image collections. Multi30K \citep{elliott2016multi30k} extends Flickr30K with professionally translated and independently authored German descriptions. Similar efforts based on MS COCO include STAIR Captions \citep{yoshikawa2017stair}, comprising over 820,000 Japanese captions, and COCO-CN \citep{li2019cococn}, which provides Chinese annotations for cross-lingual image tagging, captioning, and retrieval.
+
+Subsequent work has pursued broader linguistic coverage through alternative data acquisition strategies. WIT \citep{srinivasan2021wit} extracts 37.6 million image–text examples across 108 languages from Wikipedia, while Crossmodal-3600 \citep{thapliyal2022crossmodal} prioritizes multilingual evaluation through human-authored captions for 3,600 geographically diverse images across 36 languages. Machine translation offers another way to extend linguistic coverage at scale. NLLB-CLIP \citep{visheratin2023nllbclip} extends this approach to large-scale multilingual image–text retrieval by translating LAION-COCO captions into 201 languages and constructing multilingual retrieval benchmarks.
+
+COCO-Urdu follows the translation-based approach but focuses on a single under-resourced language. By retaining the original human-authored English descriptions alongside their Urdu translations, it provides parallel supervision over the same visual content, enabling controlled comparisons between English and Urdu adaptation: language-specific error analysis and human evaluation of translation quality further support this.
+
+\subsection{Urdu Vision–Language Resources}
+
+Research on Urdu image captioning has largely relied on adaptations of existing English-language datasets, particularly Flickr8K and Flickr30K. Early work on attention-based caption generation used a 700-image Urdu-translated subset of Flickr8K \citep{ilahi2020urduflickr8k}. The Dogs Flickr8K dataset later extended this approach to 1,800 images with 9,000 manually translated Urdu captions, supporting research on attention-based architectures for Urdu caption generation \citep{afzal2023urdu}. More recently, the UC-23-RY corpus \citep{muzaffar2025ucid} substantially increased the scale of available Urdu captioning resources, providing approximately 159,000 captions derived from Flickr30K through automatic translation and manual correction.
+
+Beyond conventional image captioning, recent multilingual benchmarks have broadened the scope of Urdu vision–language research. MUNIChus \citep{chen2026munichus} incorporates Urdu into multilingual news image captioning, where caption generation requires contextual information from accompanying news articles. VLURes \citep{atuhurra2026vlures} extends multilingual evaluation to article-length visual grounding and reasoning, incorporating 1,000 Urdu image–text pairs.
+
+While these resources advance Urdu multimodal research across different tasks, COCO-Urdu focuses on large-scale image–text alignment. Its 317,288 bilingual captions, coverage of all 80 MS COCO object categories, and dedicated retrieval benchmark provide a basis for investigating Urdu-specific adaptation of pretrained vision–language encoders. The accompanying analysis of translation quality further examines the linguistic challenges associated with constructing Urdu multimodal resources through large language models.
+
+\subsection{Machine Translation and Quality Estimation}
+
+Large language models have expanded the possibilities for multilingual dataset construction through instruction-based and few-shot translation. However, translation performance remains uneven across languages, particularly in low-resource settings \citep{robinson2023chatgpt,zhu2024multilingual}. For Urdu specifically, \citet{basit2024urdu} demonstrate that specialized multilingual translation models such as IndicTrans2 can outperform general-purpose language models, highlighting the importance of language-specific evaluation. Furthermore, hallucinations in multilingual translation differ across conventional neural machine translation models and large language models \citep{guerreiro2023hallucinations}, motivating closer examination of the errors introduced during automatic dataset construction.
+
+The evaluation of machine-translated corpora has increasingly benefited from learned quality estimation metrics that do not require human-authored reference translations. COMET-Kiwi \citep{rei2022cometkiwi} estimates translation quality through multilingual representations of the source and translated text, while xCOMET \citep{guerreiro2024xcomet} extends learned evaluation to fine-grained error identification. MetricX-24 \citep{juraska2024metricx} incorporates both reference-based and reference-free evaluation within a unified framework, with particular emphasis on robustness to translation errors such as undertranslation and unrelated generation.
+
+In translated image–text datasets, linguistic quality is only one aspect of evaluation; correspondence between captions and their associated visual content is equally important. COCO-Urdu therefore complements reference-free translation quality estimation with visual correspondence assessment, human judgments, and an empirical analysis of recurring translation errors.
+
+
+% ==================================================
+% 3. Dataset Construction
+% ==================================================
+
+\FloatBarrier
+\section{Dataset Construction}
+
+\begin{figure}[!htbp]
+\centering
+\paperfigure{pipeline.pdf}{\linewidth}{0.410\linewidth}
+\caption{Overview of COCO-Urdu construction and evaluation, from caption translation and cleaning to quality assessment and image–text retrieval.}\label{fig:pipeline}
+\end{figure}
+
+Figure~\ref{fig:pipeline} summarizes the construction and evaluation procedure.
+
+\subsection{Dataset Subset Selection}
+
+COCO-Urdu is derived from MS COCO \citep{lin2014microsoft,chen2015cococaptions}. To reduce translation computational cost without substantially altering the distribution of object categories, we construct a representative subset of the training split using multilabel iterative stratification \citep{sechidis2011stratification}.
+
+Each training image with both caption and object-category annotations is represented by a binary vector encoding the presence of individual object categories. We stratify these vectors to select 50\% of the eligible images while approximately preserving the marginal category distributions of the original training population, as illustrated in Figure~\ref{fig:stratification}.
+
+The selected subset comprises 58,549 training images, with all associated captions retained. The original COCO validation split of 5,000 images is preserved in its entirety for downstream evaluation, yielding a corpus of 63,549 images before translation and cleaning.
+
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[t]{0.49\linewidth}
+\centering
+\paperfigure{class-distribution-original.png}{\linewidth}{0.55\linewidth}
+\caption{Full training distribution.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\linewidth}
+\centering
+\paperfigure{class-distribution-subset.png}{\linewidth}{0.55\linewidth}
+\caption{Stratified 50\% subset.}
+\end{subfigure}
+\caption{Comparison of the original and stratified MS COCO training image category distributions.}\label{fig:stratification}
+\end{figure}
+
+\subsection{Caption Translation}
+
+Following subset selection, we translate 317,829 distinct English image–caption pairs into Urdu using the instruction-tuned Gemma 3 27B model \citep{gemma2025technical}. We translate the original English captions without conditioning on the corresponding images.
+
+We adopt a few-shot prompting approach in which each source caption is accompanied by a fixed set of instructions and five manually constructed English–Urdu translation examples. The instructions specify that the translated caption should preserve the information conveyed by the source without introducing or omitting details. They also address Urdu's linguistic characteristics, including gender and number agreement, the use of Perso-Arabic script, and how to handle commonly adopted English loanwords.
+
+Captions are translated independently using greedy decoding, with the same instructions and demonstration examples throughout the corpus. The complete translation prompt is provided in Appendix~\ref{app:prompt}.
+
+\subsection{Dataset Cleaning}\label{sec:cleaning}
+
+The cleaning procedure distinguishes between invalid image–caption pairs and recurring linguistic errors that can be corrected without discarding the corresponding captions.
+
+Of the 317,829 translated captions, 396 contain model refusals, clarification requests, or non-translation responses. Another 139 originate from English annotations describing difficulties annotators encountered rather than the images themselves, while six contain repetitive generation artifacts. We exclude these 541 captions from the corpus.
+
+Inspection of the remaining translations reveals two recurring linguistic error patterns. The first involves substituting Urdu characters or word fragments with characters from other writing scripts. We identify the affected word forms through Unicode-based script analysis and construct a manually reviewed mapping to their corresponding Urdu forms.
+
+The second concerns lexical substitutions that produce valid Urdu words but alter the meaning of the source caption. We identify these errors by examining the distribution of Urdu lexical counterparts for frequent English words across the corpus. We condition corrections on both the source word and its erroneous translation to account for context-dependent meaning differences. This procedure modifies 8,537 captions, including grammatical agreement adjustments where necessary.
+
+Rather than regenerating entire captions, we restrict corrections to the identified errors. The resulting corpus contains 317,288 Urdu captions. Section~\ref{sec:errors} examines the nature and prevalence of these translation errors.
+
+\subsection{Dataset Characteristics}
+
+The released COCO-Urdu corpus comprises 317,288 Urdu captions associated with 63,547 images. Of these, 292,318 captions corresponding to 58,547 images constitute the training set, while the remaining 24,970 captions across 5,000 images form the test set. Each Urdu caption is paired with its original English counterpart. Approximately 98.9\% of the images retain five captions, preserving the multiple-description-per-image characteristic of MS COCO.
+
+The Urdu captions average 12.5 words, compared with 10.5 in their English counterparts, based on whitespace segmentation. As shown in Figure~\ref{fig:overview}(a), caption lengths are concentrated around a median of 12 words, with at least 90\% falling between 8 and 18 words.
+
+The corpus covers all 80 object categories annotated in MS COCO, although their representation remains uneven (Figure~\ref{fig:overview}(b)). The person category accounts for 34,750 images (54.7\%), nearly five times the frequency of the next most common category, chair. Less frequent categories, such as hair drier, occur in as few as 104 images. This distribution reflects the underlying category imbalance of MS COCO, rather than a uniformly sampled collection of object categories. Figure~\ref{fig:examples} presents selected bilingual examples.
+
+
+% ==================================================
+% 4. Dataset Quality Assessment
+% ==================================================
+
+
+\begin{figure}[!htbp]
+\centering
+\paperfigure{dataset_overview.pdf}{\linewidth}{0.390\linewidth}
+\caption{Distribution of caption lengths and object categories in COCO-Urdu. (a) Words per Urdu caption; 531 captions longer than 30 words are omitted from the visualization. (b) Image frequencies of the twelve most prevalent object categories.}\label{fig:overview}
+\end{figure}
+\begin{figure}[!htbp]
+\centering
+\paperfigure{dataset_examples.pdf}{\linewidth}{0.687\linewidth}
+\caption{Selected COCO-Urdu examples: images, original English captions and their Urdu translations. Examples were selected for illustration.}\label{fig:examples}
+\end{figure}
+
+
+\FloatBarrier
+\section{Dataset Quality Assessment}
+
+\subsection{Automatic Quality Estimation}
+
+We assess the Urdu captions along two dimensions: translation quality with respect to the original English captions and semantic correspondence with the associated images. Without human-authored Urdu references, we use three reference-free translation quality metrics: COMET-Kiwi \citep{rei2022cometkiwi}, xCOMET-XL \citep{guerreiro2024xcomet}, and MetricX-24 \citep{juraska2024metricx}. Visual correspondence is evaluated using SigLIP 2 \citep{tschannen2025siglip2}, which computes the cosine similarity between the image and its Urdu caption in a shared embedding space.
+
+COMET-Kiwi is applied to all 317,288 captions, yielding a corpus-level mean of 0.792 and a median of 0.812. The distribution in Figure~\ref{fig:quality}(a) exhibits a pronounced concentration towards higher scores: 57.9\% of the captions score at least 0.8, while 89.5\% score at least 0.7. Only 0.14\% fall below 0.5.
+
+For a broader assessment, we evaluate all four metrics on the 300-caption stratified sample used for human evaluation (Section~\ref{sec:human}). Table~\ref{tab:qe} reports the corpus-weighted estimates and their corresponding 95\% bootstrap confidence intervals. The weighted COMET-Kiwi estimate closely matches the full-corpus mean, while xCOMET-XL yields a mean of 0.799 and MetricX-24 estimates an average translation error score of 2.03 on its 25-point scale.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Automatic quality estimates on the stratified evaluation sample of 300 captions.}\label{tab:qe}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Metric & Weighted mean & 95\% CI \\
+\midrule
+COMET-Kiwi $\uparrow$ & 0.792 & 0.785–0.799 \\
+xCOMET-XL $\uparrow$ & 0.799 & 0.782–0.815 \\
+MetricX-24 $\downarrow$ & 2.03 & 1.86–2.20 \\
+SigLIP 2 $\uparrow$ & 0.068 & 0.065–0.071 \\
+\bottomrule
+\end{tabular}
+\par\medskip \textit{Arrows indicate the preferred direction of each metric.}
+\end{table}
+
+
+\begin{figure}[!htbp]
+\centering
+\paperfigure{caption_quality.pdf}{\linewidth}{0.359\linewidth}
+\caption{Caption quality in COCO-Urdu. (a) COMET-Kiwi scores for the full corpus. (b) Human adequacy and fluency scores for 300 sampled captions, averaged over raters and weighted to represent the corpus.}\label{fig:quality}
+\end{figure}
+
+\subsection{Human Evaluation}\label{sec:human}
+
+To complement automatic quality estimation, we conduct a human evaluation of 300 Urdu captions sampled across the deciles of the corpus-wide COMET-Kiwi score distribution. We deliberately oversample lower-scoring captions to better cover potential translation errors. We then obtain corpus-level estimates by weighting each stratum according to its representation in the full dataset.
+
+Three raters evaluate the Urdu captions alongside their English counterparts and corresponding images. Each caption is assessed on two dimensions on a scale of 0–100: \textbf{adequacy}, defined as preserving the meaning conveyed by the source caption, and \textbf{fluency}, reflecting grammatical correctness and naturalness of expression in Urdu. Raters additionally identify errors through a predefined set of linguistic categories. All three raters evaluate a shared subset of 100 captions, while the remaining 200 receive two ratings each, for a total of 700 evaluations.
+
+The corpus-weighted mean adequacy score is 88.3 (95\% CI: 86.7–89.7), compared with a mean fluency score of 84.6 (95\% CI: 83.2–86.0). As illustrated in Figure~\ref{fig:quality}(b), approximately 83\% of captions receive an adequacy score of at least 80, compared with 75\% for fluency. The distributions suggest that the translations preserve source meaning more consistently than they achieve natural Urdu expression.
+
+Mistranslation is the most frequently identified error (26.6\%), followed by gender and number agreement (8.5\%) and spelling errors (7.2\%). Additions and omissions are considerably less frequent, at 2.7\% and 1.5\%, respectively. These frequencies include errors of varying severity. The human evaluation precedes the corpus-wide lexical corrections described in Section~\ref{sec:cleaning}.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Corpus-weighted human evaluation scores with caption-level bootstrap confidence intervals.}\label{tab:human}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Dimension & Mean (0–100) & 95\% CI \\
+\midrule
+Adequacy & 88.3 & 86.7–89.7 \\
+Fluency & 84.6 & 83.2–86.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Systematic Translation Errors}\label{sec:errors}
+
+Analysis of the translations prior to cleaning reveals three recurring failure modes: cross-script substitutions, translation refusals, and lexical mistranslations. Although relatively infrequent at the corpus level, these errors are often concentrated around particular lexical items or characteristics of the source captions.
+
+\textbf{Cross-script substitutions.} We identify characters from 14 non-target writing scripts in 6,686 of 317,549 captions (2.11\%). In 95.8\% of the affected token occurrences, foreign characters appear within otherwise Urdu words rather than as isolated foreign words. Several substitutions exhibit phonetic correspondence across scripts. For instance, the model renders \textit{frisbee} as \ur{فرس\ja{ビー}} instead of \ur{فرسبی}, substituting the final syllable with its Japanese Katakana equivalent. Similarly, the Devanagari fragment \hi{ियों} appears in place of the Urdu plural inflection \ur{یوں}. The phenomenon is highly concentrated: eight distinct word forms account for approximately 80\% of all affected token occurrences, while 96.4\% of captions containing the English word \textit{frisbee} exhibit cross-script contamination.
+
+\textbf{Translation refusals.} Unlike ordinary mistranslations, some outputs respond to the source caption rather than translate it. We identify 396 such instances (0.125\% of generated captions), including safety-related refusals and requests for clarification. These responses are not restricted to sensitive content. In one instance, the source caption contains ``\textit{hate''} instead of ``\textit{hat},'' prompting the model to reject the translation on grounds of hateful content. Such behavior introduces a distinct failure mode in translating crowdsourced annotations, where spelling errors, colloquial expressions, and incomplete sentences occur naturally.
+
+\textbf{Lexical mistranslations.} A further class of errors involves orthographically valid Urdu words that are semantically inconsistent with the source caption. These include substitutions between phonetically or orthographically similar words, incorrect word-sense selection, and confusion between semantically related objects. Table~\ref{tab:lexical} presents representative examples and their frequencies prior to correction.
+
+An initial analysis identifies 4,913 captions containing these recurring lexical errors, of which 63\% nevertheless receive COMET-Kiwi scores of at least 0.7. Particularly striking is the substitution of \textit{racket} with \ur{راکٹ} (rocket), with 97.3\% of affected captions exceeding this score.
+
+The human evaluations reveal a considerably sharper distinction: the nine sampled captions containing the initially identified lexical errors receive a mean adequacy score of 48.0, compared with 88.3 for the remaining captions. Following the expanded lexical correction procedure described in Section~\ref{sec:cleaning}, the mean COMET-Kiwi score of the corrected captions increases from 0.725 to 0.784. In contrast, the corpus-wide mean changes only marginally, from 0.7904 to 0.7919. This disparity illustrates how aggregate quality estimates can obscure substantial errors affecting particular lexical items.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Selected recurring lexical mistranslations prior to corpus correction.}\label{tab:lexical}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Source word & Incorrect Urdu (meaning) & Occurrences & Error rate \\
+\midrule
+Giraffe & \ur{زیرہ} (cumin) & 1,370 & 20.7\% \\
+Fire hydrant & \ur{آتش فشاں} (volcano) & 607 & 21.8\% \\
+Racket & \ur{راکٹ} (rocket) & 863 & 9.5\% \\
+Teddy bear & \ur{بھیڑیا} (wolf) & 509 & 8.5\% \\
+Living room & \ur{اجلاس} (meeting) & 464 & 6.9\% \\
+Giraffe & \ur{زیبرا} (zebra) & 416 & 6.6\% \\
+\bottomrule
+\end{tabular}
+\par\medskip \textit{Error rates are calculated relative to captions containing the corresponding source term.}
+\end{table}
+
+
+% ==================================================
+% 5. Image–Text Retrieval
+% ==================================================
+
+\FloatBarrier
+\section{Image–Text Retrieval}
+
+\subsection{Experimental Setup}
+
+To investigate the effectiveness of COCO-Urdu as a source of supervision for multilingual vision–language models, we consider bidirectional image–text retrieval across three pretrained models: SigLIP 2 Base, SigLIP 2 SO400M \citep{tschannen2025siglip2}, and MetaCLIP 2 Worldwide-Huge \citep{chuang2025metaclip2}. These models span different parameter scales and multilingual pretraining approaches, allowing us to examine the effectiveness of Urdu-specific adaptation across different pretrained representations.
+
+\textbf{Training conditions.} We evaluate each model under three conditions: zero-shot retrieval without additional training, adaptation using the original English MS COCO captions, and adaptation using COCO-Urdu captions. The English-caption condition serves as a control to distinguish improvements attributable to Urdu-language supervision from those arising through additional exposure to COCO images. Both adaptation conditions use the same training configuration and nearly identical sets of images and corresponding captions.
+
+\textbf{Model adaptation.} We restrict training to the text encoder while keeping the visual encoder frozen. This formulation focuses adaptation on aligning Urdu textual representations with the existing visual embedding space. We retain the respective image–text alignment objectives of each model family: pairwise sigmoid loss for SigLIP 2 and softmax-based contrastive loss for MetaCLIP 2. All models are trained for two epochs using AdamW \citep{loshchilov2019adamw}, with a batch size of 256, a learning rate of 2 $\times$ 10$^{-5}$, and a weight decay of 0.01. Each adaptation condition is repeated with three random seeds, resulting in 18 training runs and three zero-shot evaluations.
+
+\textbf{Evaluation protocol.} All conditions are evaluated on the same held-out COCO-Urdu test set of 5,000 images and 24,970 Urdu captions. For text-to-image retrieval, each caption queries the complete set of test images. Conversely, image-to-text retrieval ranks the entire set of test captions for each image, and any associated caption is considered a correct match. We measure performance using Recall@K for K $\in$ \{1, 5, 10\}, the proportion of queries for which at least one correct match appears among the top K retrieved candidates. We report the mean and standard deviation across the three training runs for each adaptation condition.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Pretrained vision–language models selected for retrieval experiments.}\label{tab:models}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model & Parameters & Image resolution \\
+\midrule
+SigLIP 2 Base & 375M & 224 $\times$ 224 \\
+SigLIP 2 SO400M & 1,136M & 384 $\times$ 384 \\
+MetaCLIP 2 Worldwide-Huge & 1,859M & 224 $\times$ 224 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Retrieval Results}
+
+Table~\ref{tab:retrieval} presents the bidirectional retrieval performance of all three models across the experimental conditions. Adaptation with COCO-Urdu consistently improves performance across both retrieval directions and all values of K, though the magnitude of improvement varies considerably across models.
+
+\textbf{Effect of Urdu-language supervision.} The zero-shot experiments reveal substantial differences in the models' initial Urdu retrieval capabilities. MetaCLIP 2 achieves a text-to-image R@1 of 27.7\%, compared with 2.4\% and 5.8\% for SigLIP 2 Base and SO400M, respectively. Following adaptation with COCO-Urdu, these scores increase to 46.3\%, 45.8\%, and 54.0\%, respectively. Improvements are equally pronounced in image-to-text retrieval, where the two SigLIP 2 variants gain more than 57 percentage points at R@1.
+
+In contrast, adaptation using the original English captions yields much smaller gains despite exposure to nearly identical visual content. Across the three models, English-caption supervision improves text-to-image R@1 by 1.7–3.5 percentage points, whereas Urdu-caption supervision yields gains of 18.6–48.2 percentage points. This contrast indicates that additional exposure to COCO images alone accounts for only a small proportion of the observed improvements.
+
+\textbf{Performance across model architectures.} The relative ordering of the models changes substantially following Urdu adaptation. Despite exhibiting the weakest zero-shot performance, SigLIP 2 Base approaches MetaCLIP 2's performance across all six retrieval measures, narrowing the text-to-image R@1 gap from 25.3 to 0.5 percentage points while comprising about one-fifth of its parameters. SigLIP 2 SO400M, meanwhile, achieves the highest performance in both retrieval directions, reaching R@10 scores of 87.0\% and 96.0\% for text-to-image and image-to-text retrieval, respectively. These results show that stronger zero-shot Urdu retrieval performance does not necessarily translate to stronger performance after language-specific adaptation.
+
+A further comparison with the original English retrieval capabilities of SigLIP 2 Base provides context for these improvements. The pretrained model achieves text-to-image R@1 and R@10 scores of 48.0\% and 80.8\%, respectively, when queried using English captions. Following adaptation with COCO-Urdu, retrieval using Urdu captions reaches 45.8\% and 82.6\% on the corresponding measures.
+
+The improvements are consistent across repeated training runs, with standard deviations below 0.6 percentage points across all retrieval measures for the Urdu-adapted models. Collectively, these results establish COCO-Urdu as an effective source of language-specific supervision for pretrained vision–language models, including those already exhibiting substantial zero-shot Urdu retrieval capabilities.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Bidirectional image–text retrieval performance on the COCO-Urdu test set. Results are reported as Recall@K (\%), with mean and standard deviation across three training runs. Zero-shot results correspond to a single evaluation.}\label{tab:retrieval}
+\setlength{\tabcolsep}{3pt}\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+\multicolumn{2}{c}{} & \multicolumn{3}{c}{Text-to-image} & \multicolumn{3}{c}{Image-to-text} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Model & Supervision & R@1 & R@5 & R@10 & R@1 & R@5 & R@10 \\
+\midrule
+SigLIP 2 Base & Zero-shot & 2.41 & 7.22 & 11.07 & 7.22 & 17.80 & 24.30 \\
+ & English & 4.15 $\pm$ .32 & 10.97 $\pm$ .41 & 15.52 $\pm$ .62 & 10.33 $\pm$ .39 & 22.67 $\pm$ .70 & 30.41 $\pm$ .42 \\
+ & Urdu & \textbf{45.79 $\pm$ .26} & \textbf{73.30 $\pm$ .04} & \textbf{82.62 $\pm$ .03} & \textbf{64.99 $\pm$ .26} & \textbf{87.18 $\pm$ .40} & \textbf{92.99 $\pm$ .20} \\
+\midrule
+SigLIP 2 SO400M & Zero-shot & 5.81 & 14.35 & 20.18 & 16.30 & 32.16 & 40.82 \\
+ & English & 9.28 $\pm$ .68 & 21.16 $\pm$ 1.25 & 28.66 $\pm$ 1.60 & 21.97 $\pm$ .65 & 41.67 $\pm$ 1.09 & 51.47 $\pm$ 1.08 \\
+ & Urdu & \textbf{54.04 $\pm$ .03} & \textbf{79.26 $\pm$ .05} & \textbf{87.05 $\pm$ .13} & \textbf{73.91 $\pm$ .15} & \textbf{92.24 $\pm$ .23} & \textbf{96.03 $\pm$ .18} \\
+\midrule
+MetaCLIP 2 & Zero-shot & 27.70 & 51.45 & 62.09 & 46.02 & 71.98 & 80.88 \\
+ & English & 29.70 $\pm$ .73 & 55.27 $\pm$ .64 & 66.56 $\pm$ .86 & 48.76 $\pm$ 1.20 & 75.53 $\pm$ 1.69 & 84.46 $\pm$ 1.03 \\
+ & Urdu & \textbf{46.32 $\pm$ .09} & \textbf{73.63 $\pm$ .20} & \textbf{83.03 $\pm$ .08} & \textbf{66.75 $\pm$ .53} & \textbf{87.93 $\pm$ .40} & \textbf{93.19 $\pm$ .24} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Semantic Relevance and Qualitative Analysis}
+
+\begin{figure}[!htbp]
+\centering
+\paperfigure{search_before_after.pdf}{0.92\linewidth}{0.695\linewidth}
+\caption{Qualitative comparison of top-four images retrieved by SigLIP 2 Base before and after adaptation with COCO-Urdu (seed 0) for three selected Urdu queries. Ground-truth images are outlined in blue; English captions are provided for reference.}\label{fig:retrieval}
+\end{figure}
+
+Conventional retrieval metrics regard only the image associated with a given caption as a correct match, irrespective of the semantic relevance of other retrieved images. To examine whether adaptation with COCO-Urdu improves retrieval beyond exact image–caption correspondence, we further analyze the top-four retrieval results of SigLIP 2 Base before and after training.
+
+Using the MS COCO object annotations, we consider a retrieved image categorically related if it shares at least one annotated object category with the ground-truth image. We exclude the person category due to its high prevalence across the dataset. The analysis covers 24,640 test captions whose associated images contain at least one eligible object category, excluding the ground-truth image itself from the retrieved candidates when computing the proportion of related results.
+
+As reported in Table~\ref{tab:related}, the proportion of categorically related images increases from 34.6\% to 86.5\% following adaptation with COCO-Urdu, compared with an expected proportion of 8.7\% under random retrieval. Notably, even when the ground-truth image is absent from the top-four results, 86.3\% of the retrieved images share at least one eligible object category with it.
+
+Figure~\ref{fig:retrieval} illustrates this behavior through selected Urdu queries. For a caption describing two white trains parked alongside one another, the pretrained model retrieves images of animals, whereas the adapted model retrieves four images of trains. A more revealing example involves a caption describing a tennis player: although the ground-truth image is ranked fourteenth, all four highest-ranked images depict tennis players.
+
+These observations complement the recall-based evaluation, indicating that adaptation with COCO-Urdu improves not only the retrieval of exact image–caption pairs but also the categorical relevance of alternative retrieved images.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Object-category relevance among the top-four retrieved images, excluding the ground-truth image, for SigLIP 2 Base.}\label{tab:related}
+\begin{tabularx}{0.9\linewidth}{@{}Lr@{}}
+\toprule
+Retrieval condition & Related images (\%) \\
+\midrule
+Random retrieval & 8.7 \\
+Zero-shot & 34.6 \\
+COCO-Urdu adapted & 86.5 \\
+COCO-Urdu adapted (ground truth absent from top four) & 86.3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+% ==================================================
+% 6. Conclusion
+% ==================================================
+
+
+\FloatBarrier
+\section{Conclusion}
+
+We introduced COCO-Urdu, a large-scale image–text dataset comprising 317,288 Urdu captions paired with their original English counterparts across 63,547 images. Using automatic quality estimation and human evaluation, we characterized the quality of the translated captions and identified systematic linguistic errors that aggregate evaluation scores can obscure. These findings highlight the importance of targeted linguistic analysis when constructing multilingual datasets through large language models.
+
+Our retrieval experiments demonstrate the effectiveness of Urdu-specific supervision across three pretrained vision–language models. The substantially larger improvements obtained with Urdu captions compared with their English counterparts underscore the importance of language-specific training data, even for models pretrained on multilingual corpora. Moreover, the changes in relative model performance following adaptation indicate that weak zero-shot retrieval capabilities need not preclude effective language-specific adaptation.
+
+The release of COCO-Urdu, together with the adapted model weights and accompanying evaluation methodology, provides a foundation for further research in Urdu vision–language representation learning.
+
+
+% ==================================================
+% Limitations
+% ==================================================
+
+\section*{Limitations}
+
+COCO-Urdu inherits its visual content and descriptive conventions from MS COCO. Although the dataset extends these annotations to Urdu, it does not specifically capture the cultural contexts, everyday environments, or linguistic variation of Urdu-speaking communities. Furthermore, the captions originate from machine translation rather than independent Urdu annotation and may consequently reflect linguistic patterns introduced by the translation model.
+
+The cleaning procedure addresses identifiable and recurring translation errors, but less frequent lexical inaccuracies, spelling variations, and grammatical inconsistencies may remain. Human evaluation and automatic quality estimation characterize the overall quality of the corpus without establishing the correctness of every individual caption.
+
+Our retrieval experiments assess language-specific adaptation within the visual domain of MS COCO. Since both training and test captions are generated using the same translation model, the extent to which the observed improvements generalize to independently authored Urdu descriptions or other image collections remains to be established. The experiments also focus on text-encoder adaptation under a common training configuration, leaving full-model adaptation and architecture-specific optimization outside the scope of this study.
+
+
+% ==================================================
+% Ethical Considerations
+% ==================================================
+
+\section*{Ethical Considerations}
+
+COCO-Urdu is derived from publicly available MS COCO annotations. The dataset distributes the original English captions, their Urdu translations, and references to the corresponding images, rather than redistributing the images themselves. The caption annotations are released under the Creative Commons Attribution 4.0 International license, while the original images remain subject to their respective licenses \citep{cococonsortiumterms}.
+
+Machine translation may preserve biases present in the original English annotations or introduce additional biases through linguistic choices. This is particularly relevant to Urdu, where grammatical gender can require distinctions that are not explicitly expressed in English. Furthermore, removing translation refusals may disproportionately affect captions containing sensitive content or unconventional language.
+
+The Urdu annotations are explicitly identified as machine-generated, and the dataset documentation describes their construction, quality assessment, and known limitations. The released dataset and accompanying evaluation materials are intended to support research on Urdu vision–language representation learning.
+
+
+% ==================================================
+% References
+% ==================================================
+
+\bibliographystyle{plainnat}
+\bibliography{paper}
+
+
+% ==================================================
+% Appendices
+% ==================================================
+
+
+\appendix
+
+\section{Translation Prompt}
+\label{app:prompt}
+
+The following instruction and five demonstration pairs
+were used throughout the caption translation process.
+
+\subsection{System Instruction}
+
+\begin{quote}
+\small
+You are a professional English-to-Urdu translator.
+Translate the image caption into natural, fluent Urdu
+in Perso-Arabic script.
+
+Rules: one sentence; preserve every detail and nothing
+more; keep gender and number agreement correct;
+use common Urdu words (not Hindi/Sanskrit-derived
+vocabulary, not transliterated English unless the word
+is standard in Urdu, e.g. \ur{ٹرین}, \ur{بس},
+\ur{پیزا}); numerals as digits; end with \ur{۔} ;
+output ONLY the Urdu sentence.
+\end{quote}
+
+\subsection{Few-Shot Demonstrations}
+
+\begin{enumerate}
+
+\item
+\textbf{English:}
+A man riding a wave on top of a surfboard.
+
+\textbf{Urdu:}
+\ur{ایک آدمی سرف بورڈ پر لہر کی سواری کر رہا ہے۔}
+
+\item
+\textbf{English:}
+Two women sitting at a table eating pizza.
+
+\textbf{Urdu:}
+\ur{دو عورتیں میز پر بیٹھی پیزا کھا رہی ہیں۔}
+
+\item
+\textbf{English:}
+A black cat lying on a red couch next to a window.
+
+\textbf{Urdu:}
+\ur{ایک کالی بلی کھڑکی کے پاس سرخ صوفے پر لیٹی ہوئی ہے۔}
+
+\item
+\textbf{English:}
+Several boats docked in a harbor under a cloudy sky.
+
+\textbf{Urdu:}
+\ur{بادلوں بھرے آسمان تلے بندرگاہ میں کئی کشتیاں لنگر انداز ہیں۔}
+
+\item
+\textbf{English:}
+A kitchen with 3 wooden chairs and a white refrigerator.
+
+\textbf{Urdu:}
+\ur{ایک باورچی خانہ جس میں 3 لکڑی کی کرسیاں اور ایک سفید فریج ہے۔}
+
+\end{enumerate}
+
+
+\section{Human Evaluation Criteria}
+\label{app:human}
+
+Adequacy and fluency were assessed on a continuous
+scale from 0 to 100 using the scoring anchors
+presented in Table~\ref{tab:rating_criteria}.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Scoring anchors for human evaluation.}
+\label{tab:rating_criteria}
+\begin{tabularx}{\linewidth}{@{}rLL@{}}
+\toprule
+Score & Adequacy & Fluency \\
+\midrule
+100 & Complete preservation of source meaning
+    & Natural and grammatically correct Urdu \\
+
+70  & Minor semantic inaccuracies
+    & Understandable with minor grammatical
+      or stylistic issues \\
+
+40  & Incorrect or missing central object
+      or action
+    & Difficult to read \\
+
+10  & Largely incorrect or unrelated translation
+    & Incoherent or predominantly non-Urdu text \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The error categories comprise mistranslation,
+omission, addition, gender or number agreement,
+spelling or non-word errors, unnatural word order,
+and untranslated English. Multiple error categories
+may be assigned to a single caption.
+
+
+
+\section{Supplementary Experimental Details}
+\label{app:experiments}
+
+\subsection{Pretrained Models}
+
+Table~\ref{tab:model_checkpoints} lists the pretrained
+model variants used for caption translation,
+automatic quality estimation, and retrieval experiments.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Pretrained model identifiers.}
+\label{tab:model_checkpoints}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Model & Hugging Face Identifier \\
+\midrule
+
+\multicolumn{2}{@{}l}{\textit{Caption translation}} \\
+
+Gemma 3 27B &
+\nolinkurl{RedHatAI/gemma-3-27b-it-quantized.w4a16} \\
+
+\midrule
+\multicolumn{2}{@{}l}{\textit{Quality estimation}} \\
+
+COMET-Kiwi &
+\nolinkurl{Unbabel/wmt22-cometkiwi-da} \\
+
+xCOMET-XL &
+\nolinkurl{Unbabel/XCOMET-XL} \\
+
+MetricX-24 Large &
+\nolinkurl{google/metricx-24-hybrid-large-v2p6} \\
+
+\midrule
+\multicolumn{2}{@{}l}{\textit{Image--text retrieval}} \\
+
+SigLIP 2 Base &
+\nolinkurl{google/siglip2-base-patch16-224} \\
+
+SigLIP 2 SO400M &
+\nolinkurl{google/siglip2-so400m-patch14-384} \\
+
+MetaCLIP 2 Worldwide-Huge &
+\nolinkurl{facebook/metaclip-2-worldwide-huge-quickgelu} \\
+
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Translation and Adaptation Settings}
+
+Caption translation uses the W4A16 quantized
+instruction-tuned variant of Gemma 3 27B, with greedy
+decoding and a maximum generation length of 160 tokens.
+
+Retrieval adaptation uses bfloat16 mixed precision
+and random seeds $\{0,1,2\}$.
+The maximum text sequence lengths are 64 tokens
+for SigLIP 2 and 77 tokens for MetaCLIP 2.
+The released adapted model weights correspond to seed 0.
+
+SigLIP 2 Base is also used for the visual correspondence
+assessment described in Section~4.1.
+
+
+
+\section{Supplementary Translation Error Statistics}
+\label{app:errors}
+
+\subsection{Cross-Script Substitutions}
+
+Table~\ref{tab:script_distribution} presents the
+distribution of non-target writing scripts detected
+in the corpus prior to script correction.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Distribution of cross-script contamination
+across 317,549 captions prior to script correction.
+A caption may contain characters from multiple scripts.}
+\label{tab:script_distribution}
+\begin{tabular}{lrr}
+\toprule
+Writing script & Affected captions & Characters \\
+\midrule
+Japanese (Katakana) & 4,425 & 9,030 \\
+Devanagari          & 1,375 & 4,573 \\
+Cyrillic            & 610   & 1,993 \\
+Bengali             & 92    & 482 \\
+Han                 & 81    & 187 \\
+Gujarati            & 62    & 124 \\
+Kannada             & 35    & 125 \\
+Hangul              & 16    & 19 \\
+Malayalam           & 9     & 20 \\
+Tamil               & 2     & 6 \\
+Hebrew              & 2     & 4 \\
+Telugu              & 1     & 2 \\
+Thai                & 1     & 3 \\
+Gurmukhi            & 1     & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Recurring Lexical Corrections}
+
+The expanded lexical analysis identifies 42 groups
+of recurring errors. Table~\ref{tab:lexical_extended}
+lists the twelve most frequent groups addressed
+during corpus correction.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Most frequent lexical correction groups.
+Individual captions may occur in multiple groups.}
+\label{tab:lexical_extended}
+\begin{tabularx}{\linewidth}{@{}LLLr@{}}
+\toprule
+Source term & Incorrect meaning & Corrected form
+& Captions \\
+\midrule
+Giraffe & Cumin & \ur{زرافہ} & 1,371 \\
+Sink & Drown / slope & \ur{سنک} & 978 \\
+Racket & Rocket & \ur{ریکٹ} & 865 \\
+Living room & Meeting / gathering
+    & \ur{رہنے کا کمرہ} & 684 \\
+Fire hydrant & Volcano
+    & \ur{فائر ہائیڈرنٹ} & 607 \\
+Teddy bear / bear & Wolf
+    & \ur{ٹیڈی بیئر} / \ur{ریچھ} & 521 \\
+Umbrella & Beehive / roof & \ur{چھاتا} & 460 \\
+Giraffe & Zebra & \ur{زرافہ} & 414 \\
+Teddy bear & Locust & \ur{ٹیڈی بیئر} & 384 \\
+Plate & Plank & \ur{پلیٹ} & 384 \\
+Scissors & Raw / non-word & \ur{قینچی} & 309 \\
+Stuffed toy / doll / teddy bear & Pit
+    & \ur{کھلونا} / \ur{گڑیا} /
+      \ur{ٹیڈی بیئر} & 278 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The complete set of lexical correction groups
+is available in the accompanying repository.
+
+
+
+\section{Image Credits}
+\label{app:credits}
+
+The photographs reproduced in this paper originate
+from MS COCO and remain subject to their individual
+Creative Commons licenses.
+
+Table~\ref{tab:example_credits} provides attribution
+for the photographs used in the dataset examples
+and construction pipeline figures.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Photograph attribution for the dataset
+examples and construction pipeline.}
+\label{tab:example_credits}
+\begin{tabularx}{\linewidth}{@{}rLl@{}}
+\toprule
+COCO Image ID & Photographer & License \\
+\midrule
+\href{https://www.flickr.com/photo.gne?id=1241884002}
+{265003} & krossbow & CC BY 2.0 \\
+
+\href{https://www.flickr.com/photo.gne?id=4872199920}
+{64309} & Unavailable & CC BY-SA 2.0 \\
+
+\href{https://www.flickr.com/photo.gne?id=6689875427}
+{162384} & jeffreyw & CC BY 2.0 \\
+
+\href{https://www.flickr.com/photo.gne?id=1268915280}
+{224508} & Unavailable & CC BY 2.0 \\
+
+\href{https://www.flickr.com/photo.gne?id=9404551615}
+{451090} & Tim J Keegan & CC BY-SA 2.0 \\
+
+\href{https://www.flickr.com/photo.gne?id=4100766892}
+{390879} & CoCreatr & CC BY-SA 2.0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% TODO: Complete attribution for photographs
+% reproduced in the qualitative retrieval figure.
+
+
+
+
+
+\end{document}
