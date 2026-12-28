@@ -133,11 +133,11 @@ Training on the English captions of the same images, with the same settings, add
 
 ## Citation
 
-A paper describing the dataset is in preparation. Until then:
+The paper describing COCO-Urdu is not published yet. Until then:
 
 ```bibtex
 @misc{hassan2026cocourdu,
-  title  = {COCO-Urdu},
+  title  = {{COCO-Urdu}: A Large-Scale Image--Text Dataset for {Urdu} Vision--Language Learning},
   author = {Hassan, Umair},
   year   = {2026},
   url    = {https://huggingface.co/datasets/umairhassan02/coco-urdu}
@@ -155,4 +155,4 @@ Please also cite MS-COCO:
 }
 ```
 
-Code: [github.com/umair-hassan2/COCO-Urdu](https://github.com/umair-hassan2/COCO-Urdu)
+Code: [github.com/umair-hassan2/COCO-Urdu, branch `v2`](https://github.com/umair-hassan2/COCO-Urdu/tree/v2)

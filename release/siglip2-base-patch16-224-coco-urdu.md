@@ -123,11 +123,11 @@ Apache 2.0, the same as the original model. The text side was modified as descri
 
 ## Citation
 
-A paper is in preparation. Until then, please cite the dataset and the original model:
+The paper describing COCO-Urdu is not published yet. Until then, please cite the dataset and the original model:
 
 ```bibtex
 @misc{hassan2026cocourdu,
-  title  = {COCO-Urdu},
+  title  = {{COCO-Urdu}: A Large-Scale Image--Text Dataset for {Urdu} Vision--Language Learning},
   author = {Hassan, Umair},
   year   = {2026},
   url    = {https://huggingface.co/datasets/umairhassan02/coco-urdu}
@@ -142,4 +142,4 @@ A paper is in preparation. Until then, please cite the dataset and the original 
 }
 ```
 
-Code: [github.com/umair-hassan2/COCO-Urdu](https://github.com/umair-hassan2/COCO-Urdu)
+Code: [github.com/umair-hassan2/COCO-Urdu, branch `v2`](https://github.com/umair-hassan2/COCO-Urdu/tree/v2)
